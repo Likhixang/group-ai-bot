@@ -1,20 +1,49 @@
 #!/usr/bin/env python3
 """
 IP 纯净度检测核心模块
-基于 https://ip.net.coffee/ 提供的单一权威数据源进行查询与评估。
+基于 https://ip.net.coffee/ 提供的数据源进行查询与评估：
+- 主查询: /api/ip/lookup/{ip}
+- 增强接口: /api/ipv2/radar/{asn}、/api/ipv2/dnsbl/{ip}、/api/ipv2/heat/{ip}、/api/ipv2/bgp/{ip}
 """
 
+from concurrent.futures import ThreadPoolExecutor
 import html as html_mod
 import json
+import math
+import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 API_URL = "https://ip.net.coffee/api/ip/lookup/{ip}"
+RADAR_URL = "https://ip.net.coffee/api/ipv2/radar/{asn}"
+DNSBL_URL = "https://ip.net.coffee/api/ipv2/dnsbl/{ip}"
+HEAT_URL = "https://ip.net.coffee/api/ipv2/heat/{ip}"
+BGP_URL = "https://ip.net.coffee/api/ipv2/bgp/{ip}"
 TIMEOUT = 10
 
 # 台湾地区码归一到 CN，保持与一个中国原则一致
 _CN_REGIONS = {"TW"}
+
+# Spamhaus PBL 属于家宽/动态段策略提示，不代表恶意，按纯净计
+_SPAMHAUS_PBL_CODES = {"127.0.0.10", "127.0.0.11"}
+
+# 场景评估地区限制表（对齐 Net.Coffee /ip/ip-page-v2.js）
+_SCENE_REGION = {
+    "tiktok": {
+        "block": {"CN", "HK", "IN", "IR", "AF", "KP", "JO", "SO", "SN", "KG", "UZ"},
+        "partial": set(),
+    },
+    "social": {
+        "block": {"CN", "IR", "KP", "TM"},
+        "partial": {"RU", "MM"},
+    },
+    "ai": {
+        "block": {"CN", "RU", "BY", "IR", "KP", "CU", "SY", "AF"},
+        "partial": {"HK", "MO", "VE", "MM"},
+    },
+}
 
 
 def _cn_norm_cc(cc: str) -> str:
@@ -74,6 +103,254 @@ def _is_valid_asn(asn_val) -> bool:
     return True
 
 
+def _round_half_up(x: float) -> int:
+    return int(math.floor(x + 0.5))
+
+
+def _leading_float(val):
+    """从 '0.0555 (High)' 这类字符串中提取前导数字；无法解析返回 None"""
+    if val is None or val == "":
+        return None
+    if isinstance(val, bool):
+        return None
+    if isinstance(val, (int, float)):
+        return float(val)
+    m = re.match(r"^\s*([0-9]*\.?[0-9]+)", str(val))
+    return float(m.group(1)) if m else None
+
+
+def _compute_scene_scores(result: dict):
+    """按 Net.Coffee 官方规则计算 TikTok / 社媒运营 / AI 应用 场景评分（0-10）"""
+    ip = result.get("ip", "")
+    if ":" in ip or result.get("is_public_service") or result.get("is_bogon"):
+        return None
+
+    score = result.get("score")
+    if not isinstance(score, (int, float)) or isinstance(score, bool):
+        return None
+
+    base = _round_half_up(float(score) / 10.0)
+    loc = result.get("location") or {}
+    cc = str(loc.get("country_code") or "").upper()
+    reg = str(result.get("registered_country_code") or "").upper()
+    company_type = str(result.get("company_type") or "").lower()
+    asn_kind = str(result.get("asn_kind") or "").lower()
+
+    dc = bool(result.get("is_datacenter") or company_type == "hosting" or asn_kind in ("hosting", "cdn"))
+    native = bool(cc and reg and cc == reg)
+    broadcast = bool(cc and reg and cc != reg)
+    human = not dc and not result.get("is_crawler") and not result.get("is_public_service")
+    business = company_type == "business"
+    pv = bool(result.get("is_proxy") or result.get("is_vpn") or result.get("is_tor"))
+
+    intel = result.get("intelligence") or {}
+    threats = bool(result.get("is_abuser"))
+
+    ab_raw = _leading_float(
+        intel.get("abuser_score_raw") if intel.get("abuser_score_raw") is not None else result.get("abuser_score")
+    )
+    if ab_raw is not None:
+        if ab_raw > 0.05:
+            ab_pen = 2.0
+        elif ab_raw > 0.025:
+            ab_pen = 1.0
+        elif ab_raw > 0.01:
+            ab_pen = 0.5
+        else:
+            ab_pen = 0.0
+    else:
+        lv = str(intel.get("abuser_level") or "").lower()
+        ab_pen = 2.0 if lv in ("high", "very_high", "veryhigh") else (1.0 if lv == "elevated" else 0.0)
+
+    hp_raw = intel.get("rep_threat")
+    if hp_raw in (None, ""):
+        hp_raw = intel.get("httpbl_threat")
+    hp_val = _leading_float(hp_raw)
+    hp_pen = 0.0
+    if hp_val is not None and hp_val > 0:
+        hp_pen = 1.0 if hp_val <= 25 else 2.0
+
+    crawler = bool(result.get("is_crawler"))
+    risky = threats or ab_pen > 0 or hp_pen > 0 or crawler or pv
+
+    def calc(kind: str) -> dict:
+        s = float(base)
+        if native:
+            s += 0.5
+        if human:
+            s += 0.5
+        if business:
+            s -= 0.5
+        if dc:
+            s -= 2.0
+        if broadcast:
+            s -= 1.0
+        if kind != "ai" and dc:
+            s -= 1.0
+        if pv:
+            s -= 2.0 if kind == "ai" else 3.0
+        if threats:
+            s -= 0.5 if kind == "ai" else 1.0
+        s -= ab_pen
+        s -= hp_pen
+        if crawler:
+            s -= 0.5
+
+        si = max(0, min(10, _round_half_up(s)))
+        if risky and si > 9:
+            si = 9
+
+        rule = _SCENE_REGION[kind]
+        if cc in rule["block"]:
+            return {"score": 0, "blocked": True, "verdict": "地区不可用"}
+        partial = cc in rule["partial"]
+        if partial and si > 5:
+            si = 5
+
+        if partial:
+            verdict = "部分可用"
+        elif si >= 10:
+            verdict = "极佳"
+        elif si >= 8:
+            verdict = "推荐"
+        elif si >= 5:
+            verdict = "可以尝试" if kind == "ai" else "可用"
+        else:
+            verdict = "不推荐"
+
+        return {"score": si, "blocked": False, "verdict": verdict}
+
+    return {
+        "tiktok": calc("tiktok"),
+        "social": calc("social"),
+        "ai": calc("ai"),
+    }
+
+
+def _parse_radar(raw, result: dict):
+    """解析 Cloudflare Radar 人机流量比例，并按本 IP 风险信号修正"""
+    if not isinstance(raw, dict) or raw.get("ok") is not True:
+        return None
+    human_raw = raw.get("human")
+    if isinstance(human_raw, bool) or not isinstance(human_raw, (int, float)):
+        return None
+
+    h = float(human_raw)
+    if result.get("is_tor"):
+        h *= 0.4
+    elif result.get("is_proxy") or result.get("is_vpn"):
+        h *= 0.6
+    if result.get("is_crawler"):
+        h = min(h, h * 0.3 + 2.0)
+    if result.get("is_abuser"):
+        h -= 5.0
+    h = round(max(1.0, min(99.0, h)), 1)
+
+    return {
+        "raw_human": round(float(human_raw), 1),
+        "human": h,
+        "bot": round(100.0 - h, 1),
+        "range": str(raw.get("range") or "28d"),
+    }
+
+
+def _parse_dnsbl(raw):
+    """解析 12 家 DNSBL 查询结果，过滤 Spamhaus PBL 家宽策略误报"""
+    if not isinstance(raw, dict) or raw.get("supported") is not True:
+        return None
+    items = raw.get("results")
+    if not isinstance(items, list) or not items:
+        return None
+
+    total = 0
+    clean = 0
+    timeout_cnt = 0
+    pbl_filtered = 0
+    listed = []
+
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        engine = str(item.get("engine") or item.get("zone") or "").strip()
+        zone = str(item.get("zone") or "")
+        codes = [str(c) for c in (item.get("codes") or []) if c]
+        is_listed = bool(item.get("listed"))
+        status = str(item.get("status") or "")
+
+        if is_listed and "spamhaus" in zone.lower():
+            real_codes = [c for c in codes if c not in _SPAMHAUS_PBL_CODES]
+            if not real_codes:
+                is_listed = False
+                pbl_filtered += 1
+            else:
+                codes = real_codes
+
+        total += 1
+        if is_listed:
+            listed.append({"engine": engine, "codes": codes})
+        elif status == "timeout":
+            timeout_cnt += 1
+        else:
+            clean += 1
+
+    if total == 0:
+        return None
+
+    return {
+        "total": total,
+        "clean": clean,
+        "listed": listed,
+        "timeout": timeout_cnt,
+        "pbl_filtered": pbl_filtered,
+    }
+
+
+def _parse_heat(raw):
+    """解析 C 段（/24）近 14 天热度趋势"""
+    if not isinstance(raw, dict) or raw.get("supported") is not True:
+        return None
+    idx = raw.get("idx")
+    if isinstance(idx, bool) or not isinstance(idx, (int, float)):
+        return None
+    chg = raw.get("chg")
+    return {
+        "base": str(raw.get("base") or ""),
+        "idx": int(idx),
+        "mode": str(raw.get("mode") or ""),
+        "chg": int(chg) if isinstance(chg, (int, float)) and not isinstance(chg, bool) else 0,
+    }
+
+
+def _parse_bgp(raw):
+    """解析 BGP 路由观测，取占比最高的上游"""
+    if not isinstance(raw, dict):
+        return None
+    ups = raw.get("upstreams")
+    if not isinstance(ups, list) or not ups:
+        return None
+
+    parsed = []
+    for u in ups[:3]:
+        if not isinstance(u, dict) or not u.get("asn"):
+            continue
+        share = u.get("share")
+        parsed.append({
+            "asn": u.get("asn"),
+            "name": str(u.get("name") or ""),
+            "share": round(float(share), 1) if isinstance(share, (int, float)) else 0.0,
+            "tier1": bool(u.get("tier1")),
+        })
+    if not parsed:
+        return None
+
+    paths = raw.get("paths")
+    return {
+        "prefix": str(raw.get("prefix") or ""),
+        "paths": int(paths) if isinstance(paths, (int, float)) and not isinstance(paths, bool) else 0,
+        "upstreams": parsed,
+    }
+
+
 def _fetch(url: str):
     """GET 请求，返回 JSON object 或错误对象。"""
     try:
@@ -93,9 +370,10 @@ def _fetch(url: str):
 
 def check_ip(ip: str) -> dict:
     """
-    通过 ip.net.coffee 检测指定 IP，返回结构化结果。
+    通过 ip.net.coffee 检测指定 IP（主查询 + v2 增强接口），返回结构化结果。
     """
     clean_ip = ip.strip("[]")
+    encoded_ip = urllib.parse.quote(clean_ip, safe="")
     result = {
         "ip": clean_ip,
         "score": 100,
@@ -108,11 +386,20 @@ def check_ip(ip: str) -> dict:
         "is_crawler": False,
         "is_mobile": False,
         "is_residential": False,
+        "is_public_service": False,
+        "is_bogon": False,
         "location": {},
+        "registered_country": "",
+        "registered_country_code": "",
+        "native_status": "",
         "isp": "",
+        "company_type": "",
+        "company_name": "",
+        "datacenter_name": "",
         "asn": "",
         "asn_num": None,
         "asn_org": "",
+        "asn_kind": "",
         "asn_tbps": "",
         "asn_ipv4_count": None,
         "cidr": "",
@@ -121,14 +408,23 @@ def check_ip(ip: str) -> dict:
         "reddit_blocked": False,
         "public_service": None,
         "intelligence": {},
+        "abuser_score": "",
+        "vpn_trace": None,
+        "geo_sources": [],
+        "dc_neighbors_count": 0,
         "related_domains": [],
         "tags": [],
         "ai_verdict": None,
+        "radar": None,
+        "dnsbl": None,
+        "heat": None,
+        "bgp": None,
+        "scene_scores": None,
         "error": None,
         "sources": {},
     }
 
-    url = API_URL.format(ip=clean_ip)
+    url = API_URL.format(ip=encoded_ip)
     raw_data = _fetch(url)
     data = raw_data if isinstance(raw_data, dict) else {}
     result["sources"]["ip.net.coffee"] = data if "_error" not in data else {}
@@ -156,6 +452,8 @@ def check_ip(ip: str) -> dict:
     result["is_crawler"] = bool(data.get("is_crawler", False))
     result["is_abuser"] = bool(data.get("is_abuser", False))
     result["is_mobile"] = bool(data.get("is_mobile", False))
+    result["is_public_service"] = bool(data.get("is_public_service", False))
+    result["is_bogon"] = bool(data.get("is_bogon", False))
 
     # 位置信息
     country = data.get("country", "") or ""
@@ -169,9 +467,21 @@ def check_ip(ip: str) -> dict:
         "state": state,
     }
 
-    # ISP / 组织
+    # 原生性：注册地与归属地比对
+    reg_country = data.get("registered_country", "") or ""
+    reg_cc = data.get("registered_country_code", "") or ""
+    result["registered_country"] = reg_country
+    result["registered_country_code"] = reg_cc
+    if not result["is_public_service"] and not result["is_bogon"] and country_code and reg_cc:
+        result["native_status"] = "native" if country_code.upper() == reg_cc.upper() else "broadcast"
+
+    # ISP / 组织 / 路由
     isp = data.get("isp", "") or data.get("company_name", "") or ""
     result["isp"] = isp
+    result["company_type"] = data.get("company_type", "") or ""
+    result["company_name"] = data.get("company_name", "") or ""
+    result["datacenter_name"] = data.get("datacenter_name", "") or ""
+    result["abuser_score"] = data.get("abuser_score", "") or ""
     result["cidr"] = data.get("cidr", "") or ""
     result["rdns"] = data.get("rdns", "") or ""
     result["rpki_status"] = data.get("rpki_status", "") or ""
@@ -182,6 +492,7 @@ def check_ip(ip: str) -> dict:
     as_org = data.get("asOrganization", "") or data.get("asname", "") or ""
     result["asn_num"] = asn_num
     result["asn_org"] = as_org
+    result["asn_kind"] = data.get("asn_kind", "") or ""
     result["asn_tbps"] = data.get("asn_tbps", "") or ""
     result["asn_ipv4_count"] = data.get("asn_ipv4_count")
     if asn_num:
@@ -198,6 +509,14 @@ def check_ip(ip: str) -> dict:
     if isinstance(intel, dict):
         result["intelligence"] = intel
 
+    # VPN 溯源 / 多源地理 / 同机房邻居
+    if isinstance(data.get("vpn_trace"), dict):
+        result["vpn_trace"] = data["vpn_trace"]
+    if isinstance(data.get("geo_sources"), list):
+        result["geo_sources"] = [g for g in data["geo_sources"] if isinstance(g, dict)]
+    if isinstance(data.get("dc_neighbors"), list):
+        result["dc_neighbors_count"] = len(data["dc_neighbors"])
+
     # 关联域名（取前 5 个）
     rel = data.get("related_domains")
     if isinstance(rel, list):
@@ -210,8 +529,43 @@ def check_ip(ip: str) -> dict:
     if isinstance(ai_verdict, dict):
         result["ai_verdict"] = ai_verdict
 
+    # 并发拉取 /api/ipv2/* 增强数据（跳过 bogon 与公共服务）
+    if not result["is_bogon"] and not result["is_public_service"]:
+        is_v6 = ":" in clean_ip
+        tasks = {"bgp": BGP_URL.format(ip=encoded_ip)}
+        if asn_num is not None and str(asn_num).isdigit() and int(asn_num) > 0:
+            tasks["radar"] = RADAR_URL.format(asn=asn_num)
+        if not is_v6:
+            tasks["dnsbl"] = DNSBL_URL.format(ip=encoded_ip)
+            tasks["heat"] = HEAT_URL.format(ip=encoded_ip)
+
+        v2_raw = {}
+        with ThreadPoolExecutor(max_workers=len(tasks)) as pool:
+            futures = {name: pool.submit(_fetch, target) for name, target in tasks.items()}
+            for name, future in futures.items():
+                try:
+                    v2_raw[name] = future.result()
+                except Exception:
+                    v2_raw[name] = None
+
+        if "radar" in v2_raw:
+            result["radar"] = _parse_radar(v2_raw["radar"], result)
+        if "dnsbl" in v2_raw:
+            result["dnsbl"] = _parse_dnsbl(v2_raw["dnsbl"])
+        if "heat" in v2_raw:
+            result["heat"] = _parse_heat(v2_raw["heat"])
+        if "bgp" in v2_raw:
+            result["bgp"] = _parse_bgp(v2_raw["bgp"])
+
+    # 适用场景评分（仅 IPv4 且非公共服务）
+    result["scene_scores"] = _compute_scene_scores(result)
+
     # 标签
     tags = []
+    if result["native_status"] == "native":
+        tags.append("原生 IP")
+    elif result["native_status"] == "broadcast":
+        tags.append("广播 IP")
     if result["is_residential"]:
         tags.append("原生住宅")
     if result["is_datacenter"]:
@@ -268,10 +622,23 @@ def format_report(result: dict) -> str:
     main_cc = loc.get("country_code", "")
     if parts:
         main_flag = _flag(main_cc) if main_cc else ""
-        lines.append(f"🌍 <b>位置:</b> {' '.join(p for p in [main_flag, *parts] if p)}")
+        loc_line = f"🌍 <b>位置:</b> {' '.join(p for p in [main_flag, *parts] if p)}"
+        native_status = result.get("native_status")
+        if native_status == "native":
+            loc_line += "（原生 IP）"
+        elif native_status == "broadcast":
+            reg_cc = (result.get("registered_country_code") or "").upper()
+            reg_flag = _flag(reg_cc)
+            reg_txt = " ".join(x for x in [reg_flag, esc(reg_cc)] if x)
+            loc_line += f"（广播 IP · 注册于 {reg_txt}）" if reg_txt else "（广播 IP）"
+        lines.append(loc_line)
 
     if result.get("isp"):
-        lines.append(f"🏢 <b>ISP:</b> {esc(result['isp'])}")
+        isp_line = f"🏢 <b>ISP:</b> {esc(result['isp'])}"
+        dc_name = result.get("datacenter_name") or ""
+        if dc_name and dc_name.lower() not in result["isp"].lower():
+            isp_line += f" ({esc(dc_name)})"
+        lines.append(isp_line)
 
     asn = result.get("asn", "")
     if asn and _is_valid_asn(asn):
@@ -304,6 +671,15 @@ def format_report(result: dict) -> str:
         cidr_parts.append(rpki_text)
     if cidr_parts:
         lines.append(f"🛣 <b>路由:</b> {' · '.join(cidr_parts)}")
+
+    # BGP 上游
+    bgp = result.get("bgp")
+    if bgp and isinstance(bgp, dict) and bgp.get("upstreams"):
+        up_parts = []
+        for u in bgp["upstreams"][:3]:
+            t1 = "[T1]" if u.get("tier1") else ""
+            up_parts.append(f"AS{esc(u['asn'])}{t1} {u['share']}%")
+        lines.append(f"🔀 <b>BGP 上游:</b> {' · '.join(up_parts)}")
 
     if result.get("rdns"):
         lines.append(f"🌐 <b>rDNS:</b> {esc(result['rdns'])}")
@@ -338,6 +714,55 @@ def format_report(result: dict) -> str:
             val = "是" if is_flagged else "否"
         lines.append(f"{icon} {name}: {val}")
 
+    # 增强维度：人机流量 / C段热度 / 场景评估 / DNSBL
+    extra_lines = []
+
+    radar = result.get("radar")
+    if radar and isinstance(radar, dict):
+        extra_lines.append(
+            f"🤖 <b>人机流量 ({esc(radar.get('range', '28d'))}):</b> "
+            f"人类 {radar['human']}% · 机器 {radar['bot']}%"
+        )
+
+    heat = result.get("heat")
+    if heat and isinstance(heat, dict):
+        chg = heat.get("chg", 0)
+        chg_str = f"{chg:+d}%" if chg else "0%"
+        mode_txt = f"{esc(heat['mode'])} · " if heat.get("mode") else ""
+        extra_lines.append(
+            f"🔥 <b>C段热度 (/24):</b> 指数 {heat['idx']}/100（{mode_txt}近 7 天 {chg_str}）"
+        )
+
+    scenes = result.get("scene_scores")
+    if scenes and isinstance(scenes, dict):
+        scene_parts = []
+        for key, label in (("tiktok", "TikTok"), ("social", "社媒"), ("ai", "AI")):
+            sc = scenes.get(key)
+            if not sc:
+                continue
+            if sc.get("blocked"):
+                scene_parts.append(f"{label} 🚫{esc(sc['verdict'])}")
+            else:
+                scene_parts.append(f"{label} {sc['score']}/10({esc(sc['verdict'])})")
+        if scene_parts:
+            extra_lines.append(f"🎯 <b>场景评估:</b> {' · '.join(scene_parts)}")
+
+    dnsbl = result.get("dnsbl")
+    if dnsbl and isinstance(dnsbl, dict):
+        listed = dnsbl.get("listed") or []
+        total = dnsbl.get("total", 0)
+        clean = dnsbl.get("clean", 0)
+        pbl = dnsbl.get("pbl_filtered", 0)
+        if listed:
+            engs = ", ".join(esc(x["engine"]) for x in listed[:5])
+            extra_lines.append(f"🛡 <b>DNSBL 黑名单:</b> ❌ 命中 {len(listed)}/{total}（{engs}）")
+        else:
+            pbl_note = f"（忽略 {pbl} 项 PBL）" if pbl else ""
+            extra_lines.append(f"🛡 <b>DNSBL 黑名单:</b> ✅ {clean}/{total} 全部纯净{pbl_note}")
+
+    if extra_lines:
+        lines += ["", *extra_lines]
+
     # 社区与威胁情报
     intel = result.get("intelligence") or {}
     threat_labels = []
@@ -349,6 +774,11 @@ def format_report(result: dict) -> str:
     intel_items = []
     if intel.get("abuser_score_raw"):
         intel_items.append(f"滥用等级: {esc(intel['abuser_score_raw'])}")
+    rep_threat = intel.get("rep_threat")
+    if rep_threat in (None, ""):
+        rep_threat = intel.get("httpbl_threat")
+    if rep_threat not in (None, "", 0, "0"):
+        intel_items.append(f"蜜罐威胁: {esc(rep_threat)}")
     if threat_labels:
         intel_items.append(f"命中威胁: {esc(' · '.join(threat_labels))}")
     if result.get("reddit_blocked"):
@@ -356,6 +786,18 @@ def format_report(result: dict) -> str:
 
     if intel_items:
         lines += ["", f"🚨 <b>威胁情报:</b> {' | '.join(intel_items)}"]
+
+    # VPN 溯源
+    vt = result.get("vpn_trace")
+    if vt and isinstance(vt, dict) and (vt.get("provider_name") or vt.get("asn")):
+        vt_parts = []
+        if vt.get("provider_name"):
+            vt_parts.append(esc(vt["provider_name"]))
+        if vt.get("asn"):
+            vt_parts.append(f"AS{esc(vt['asn'])}")
+        if vt.get("pool_cidr"):
+            vt_parts.append(esc(vt["pool_cidr"]))
+        lines += ["", f"🕵️ <b>VPN 溯源:</b> {' · '.join(vt_parts)}"]
 
     ai_v = result.get("ai_verdict")
     if ai_v and isinstance(ai_v, dict) and ai_v.get("reasoning"):
