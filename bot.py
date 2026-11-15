@@ -38,6 +38,7 @@ from telegram.ext import (
     filters,
 )
 
+import ipfinal
 from ipcheck import check_ip, format_report, is_valid_ip
 
 logging.basicConfig(
@@ -3677,7 +3678,7 @@ async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             "/edit 或 edit 要求 — 回复图片改图（或上传图+写 caption）\n"
             "/av 番号 — 查询封面（Fourhoi → R18.dev）；回复图片发 /av，或图片 caption 写 /av 检索番号（AVScan）\n"
             "直接回复文字继续聊 | 回复图片则改图\n"
-            "/ip IP地址 — 查 IP 纯净度评分（Net.Coffee）\n"
+            "/ip IP地址 — 双源查 IP 纯净度（Net.Coffee + IPFinal）\n"
             "/dc — 查询 Telegram 账号所在 DC（回复他人消息可查对方）\n"
             "/whois 域名 — 查域名 WHOIS 信息（注册商/时间/NS/状态）\n"
             "/ping 域名 — 从全球节点测延迟（支持指定 DNS/地区）\n"
@@ -6519,8 +6520,28 @@ async def dc_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     )
 
 
+def _format_ip_dual_report(ip: str, nc_result: dict, ipf_result: dict) -> str:
+    """拼接 Net.Coffee 与 IPFinal 两个数据源的检测报告"""
+    if nc_result.get("error"):
+        nc_block = f"⚠️ Net.Coffee 查询失败: {escape(str(nc_result['error']))}"
+    else:
+        nc_block = format_report(nc_result, header=False)
+    section = "━━━━━━━━━━"
+    parts = [
+        "🛡 <b>IP 纯净度检测（双源）</b>",
+        f"📍 <code>{escape(ip)}</code>",
+        section,
+        "<b>Net.Coffee</b>",
+        nc_block,
+        section,
+        "<b>IPFinal</b>",
+        ipfinal.format_report(ipf_result, header=False),
+    ]
+    return "\n".join(parts)
+
+
 async def ip_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """查 IP 纯净度。用法：/ip <IP地址>"""
+    """查 IP 纯净度（Net.Coffee + IPFinal 双源）。用法：/ip <IP地址>"""
     msg = update.effective_message
     chat = update.effective_chat
     if not msg or not chat:
@@ -6539,11 +6560,11 @@ async def ip_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await _reply_and_cleanup(
             msg,
             context,
-            "用法: `/ip <IP>`  — 查 IP 纯净度评分", NOTICE_DELETE_TTL,
+            "用法: `/ip <IP>`  — 双源查 IP 纯净度（Net.Coffee + IPFinal）", NOTICE_DELETE_TTL,
         )
         return
 
-    ip = args[0].strip()
+    ip = args[0].strip("[]")
     if not is_valid_ip(ip):
         await _reply_and_cleanup(
             msg,
@@ -6553,8 +6574,12 @@ async def ip_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         return
 
     try:
-        result = check_ip(ip)
-        report = format_report(result)
+        # 两个数据源并发查询，任一失败不影响另一源展示
+        nc_result, ipf_result = await asyncio.gather(
+            asyncio.to_thread(check_ip, ip),
+            asyncio.to_thread(ipfinal.query, ip),
+        )
+        report = _format_ip_dual_report(ip, nc_result, ipf_result)
         await _reply_and_cleanup(
             msg,
             context,
@@ -6690,7 +6715,7 @@ async def post_init(application: Application) -> None:
         BotCommand("pin", "更新目标话题的每日置顶（仅超管）"),
         BotCommand("unpin", "取消置顶并停用每日自动置顶（仅超管）"),
         BotCommand("start", "启动说明"),
-        BotCommand("ip", "查 IP 纯净度评分"),
+        BotCommand("ip", "双源查 IP 纯净度（Net.Coffee + IPFinal）"),
         BotCommand("dc", "查 Telegram 账号所在 DC；回复他人消息可查对方"),
         BotCommand("whois", "查域名 WHOIS 信息"),
         BotCommand("ping", "ping 测试域名延迟"),

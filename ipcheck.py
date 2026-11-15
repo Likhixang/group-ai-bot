@@ -592,8 +592,11 @@ def check_ip(ip: str) -> dict:
     return result
 
 
-def format_report(result: dict) -> str:
-    """格式化为 Telegram HTML 报告"""
+def format_report(result: dict, header: bool = True) -> str:
+    """格式化为 Telegram HTML 报告
+
+    header=False 时省略标题、IP 行与数据源脚注，供双源报告拼接使用。
+    """
     ip = result["ip"]
     score = result["score"]
     color = _score_color(score)
@@ -605,9 +608,10 @@ def format_report(result: dict) -> str:
         return html_mod.escape(str(t or ""))
 
     lines = []
-    lines.append("🛡 <b>IP 纯净度检测</b>")
-    lines.append(f"📍 <code>{esc(ip)}</code>")
-    lines.append("")
+    if header:
+        lines.append("🛡 <b>IP 纯净度检测</b>")
+        lines.append(f"📍 <code>{esc(ip)}</code>")
+        lines.append("")
     lines.append(f"{color} <b>评分: {score}/100</b> — {risk}")
     lines.append("")
 
@@ -808,11 +812,12 @@ def format_report(result: dict) -> str:
     if rel_domains:
         lines += ["", f"📑 <b>解析域名:</b> <code>{'</code>, <code>'.join(esc(d) for d in rel_domains[:3])}</code>"]
 
-    lines += [
-        "",
-        "📊 <b>数据源:</b>",
-        '<blockquote>• <a href="https://ip.net.coffee/">Net.Coffee</a></blockquote>',
-    ]
+    if header:
+        lines += [
+            "",
+            "📊 <b>数据源:</b>",
+            '<blockquote>• <a href="https://ip.net.coffee/">Net.Coffee</a></blockquote>',
+        ]
 
     return "\n".join(lines)
 

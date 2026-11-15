@@ -12,7 +12,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY bot.py ipcheck.py ./
+COPY bot.py ipcheck.py ipfinal.py ./
 COPY fonts/ ./fonts/
 
 CMD ["python", "bot.py"]

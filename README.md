@@ -59,6 +59,7 @@ docker compose logs -f group-ai-bot
 - `edit your instructions` or `/edit your instructions` — edit the replied image; also works when uploading a photo with the edit instruction as caption
 - `/av <code>` (for example, `/av ABP-001`) — retrieve the jacket from R18.dev; after the global cleanup TTL, the command and cover result are deleted
 - Reply to an image with `/av`, or send an image with `/av` as its caption — search AVScan for matching codes; after the global cleanup TTL, the source image, command, and result are all deleted
+- `/ip <IP>` — query both Net.Coffee and IPFinal at once and render a two-source purity report. IPFinal is protected by a PoW challenge plus AES-GCM encrypted responses; if one source fails the other is still shown
 - `/new` — clear your personal chat context
 - `/new_group` — clear the group chat memory (super-admin only)
 - `/pin content` — update the daily pinned message in the target topic (super-admin only)
