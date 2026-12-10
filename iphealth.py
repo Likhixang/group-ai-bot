@@ -1,4 +1,4 @@
-"""/ip 双源聚合与精简 Telegram HTML 报告，对齐 Egern IPCheck shared。"""
+"""/ip 固定双源聚合与精简 Telegram HTML 报告。"""
 
 from concurrent.futures import ThreadPoolExecutor
 from html import escape
@@ -8,10 +8,11 @@ from urllib.parse import quote
 
 import ipcheck
 
-SOURCE_IDS = ("ipbot", "ipx")
-SOURCE_NAMES = {"ipbot": "ipbot.net", "ipx": "ipx.al"}
+SOURCE_IDS = ("ipbot", "ipok")
+SOURCE_NAMES = {"ipbot": "ipbot.net", "ipok": "ipok.io"}
 IPBOT_URL = "https://api.ipbot.net/api/ip/health?ip={ip}"
-IPX_URL = "https://ipx.al/{ip}/json"
+IPOK_URL = "https://ipok.io/api/ip?ip={ip}"
+IPOK_USER_AGENT = "group-ai-bot/1.0 (+https://github.com/Likhixang/group-ai-bot)"
 
 
 def _obj(value):
@@ -27,9 +28,26 @@ def _network(kind):
             "mobile": "移动网络", "business": "企业网络", "isp": "ISP 网络"}.get(kind, kind or "类型未知")
 
 
+def _ipok_score(data):
+    """仅官方明确可评分且风险有效时，将风险反向转换为纯净度。"""
+    if _obj(data.get("riskAssessment")).get("scoreAvailable") is not True:
+        return None
+    risk = data.get("risk")
+    if isinstance(risk, bool) or not isinstance(risk, (int, float, str)):
+        return None
+    try:
+        risk = float(risk)
+    except (ValueError, OverflowError):
+        return None
+    if not math.isfinite(risk) or not 0 <= risk <= 100:
+        return None
+    return ipcheck.num_score(100 - risk)
+
+
 def normalize(source: str, data: dict) -> dict:
     """将两个接口的核心字段归一化；不为缺失评分补值。"""
     rows = []
+    geo = data
     if source == "ipbot":
         score = ipcheck.num_score(data.get("score"))
         location = [data.get("city") or data.get("region"), data.get("country")]
@@ -40,25 +58,25 @@ def normalize(source: str, data: dict) -> dict:
         rows += [(label, _tri(flags.get(key))) for key, label in
                  (("proxy", "代理"), ("vpn", "VPN"), ("tor", "Tor"), ("abuser", "滥用"), ("crawler", "爬虫"))]
     else:
-        health = _obj(data.get("health"))
-        loc = _obj(data.get("location"))
-        score = ipcheck.num_score(health.get("score"))
-        location = [loc.get("city"), loc.get("country")]
-        org = data.get("org")
-        native = _obj(data.get("native")).get("verdict")
-        human = _obj(data.get("network")).get("humanPct")
-        human_text = f"{human}%" if isinstance(human, (int, float)) and not isinstance(human, bool) and math.isfinite(human) and 0 <= human <= 100 else "未知"
-        dnsbl = _obj(data.get("dnsbl"))
-        lists = dnsbl.get("list")
-        checked = [v for v in lists if isinstance(v, dict) and v.get("status") in ("listed", "clean")] if dnsbl.get("supported") is True and isinstance(lists, list) else []
-        dnsbl_text = f"{sum(v['status'] == 'listed' for v in checked)}/{len(checked)} 命中" if checked else "未知"
-        cov = _obj(health.get("coverage"))
-        coverage = f"{cov['intel']}/{cov['intelTotal']}" if all(type(cov.get(k)) in (int, float) and math.isfinite(cov[k]) for k in ("intel", "intelTotal")) else "未知"
-        rows += [("网络类型", _network(_obj(data.get("type")).get("verdict") or health.get("ipType"))),
-                 ("原生性", "原生 IP" if native == "native" else native), ("ASN 人类流量", human_text),
-                 ("健康等级", health.get("grade")), ("DNSBL", dnsbl_text),
-                 ("RPKI", _obj(data.get("routing")).get("rpki")), ("情报覆盖", coverage)]
-    asn = str(data.get("asn") or "").removeprefix("AS").removeprefix("as")
+        geo = _obj(data.get("geo"))
+        score = _ipok_score(data)
+        location = [geo.get("city"), geo.get("country")]
+        org = " · ".join(str(v) for v in (geo.get("asName"), geo.get("isp")) if v)
+        native = data.get("nativeType")
+        signals = data.get("signals")
+        signal_text = " · ".join(v for v in signals if isinstance(v, str)) or "无记录" if isinstance(signals, list) else "未知"
+        blocklist = _obj(data.get("blocklist"))
+        listed, checked, total = (blocklist.get(k) for k in ("listed", "checked", "total"))
+        dnsbl_text = "未知"
+        if (isinstance(listed, list) and type(checked) is int and type(total) is int
+                and 0 <= len(listed) <= checked <= total and checked > 0):
+            dnsbl_text = f"{len(listed)}/{checked} 命中（已查 {checked}/{total}）"
+        rows += [("网络类型", _network(data.get("ipType"))),
+                 ("用途", _network(data.get("usageType"))),
+                 ("原生性", {"native": "原生 IP", "broadcast": "广播 IP", "unknown": "未知"}.get(native or "", "未知")),
+                 ("风险信号", signal_text), ("风险等级", _obj(data.get("purityBand")).get("label")),
+                 ("评估状态", _obj(data.get("riskAssessment")).get("status")), ("DNSBL", dnsbl_text)]
+    asn = str(geo.get("asn") or "").removeprefix("AS").removeprefix("as")
     network = " · ".join(str(v) for v in (f"AS{asn}" if asn else None, org) if v)
     return {"id": source, "name": SOURCE_NAMES[source], "ok": True, "score": score,
             "rows": [("位置", " ".join(str(v) for v in location if v)), ("网络", network), *rows]}
@@ -70,16 +88,17 @@ def _failed(source, error):
 
 
 def query_source(source: str, ip: str) -> dict:
-    """查询单源，两源均按 Egern 校验响应 IP。"""
+    """查询单源，沿用既有响应 IP 校验。"""
     try:
-        url = IPBOT_URL if source == "ipbot" else IPX_URL
-        data = ipcheck._fetch(url.format(ip=quote(ip, safe="")))
+        url = IPBOT_URL if source == "ipbot" else IPOK_URL
+        options = {"user_agent": IPOK_USER_AGENT} if source == "ipok" else {}
+        data = ipcheck._fetch(url.format(ip=quote(ip, safe="")), **options)
         if not isinstance(data, dict) or not data:
             raise ValueError("JSON 响应无效")
         if "_error" in data:
             return _failed(source, data["_error"])
         try:
-            returned_ip = ipaddress.ip_address(data.get("ip", ""))
+            returned_ip = ipaddress.ip_address((data if source == "ipbot" else _obj(data.get("geo"))).get("ip", ""))
         except (ValueError, TypeError):
             raise ValueError("响应缺少有效 IP") from None
         if returned_ip != ipaddress.ip_address(ip):
@@ -90,7 +109,7 @@ def query_source(source: str, ip: str) -> dict:
 
 
 def check_all(ip: str) -> dict:
-    """并发查询固定双源，按 ipbot/ipx 排序，仅有效可用评分求均分。"""
+    """并发查询固定双源，按 ipbot/ipok 排序，仅有效可用评分求均分。"""
     clean_ip = ip.strip("[]")
     with ThreadPoolExecutor(max_workers=2) as pool:
         futures = [pool.submit(query_source, source, clean_ip) for source in SOURCE_IDS]
@@ -126,7 +145,8 @@ def format_report(result: dict) -> str:
     overall = result["overall"]
     parts.append(f"📊 <b>参考均分: {overall}/100</b>（{result['score_count']} 源有效评分）" if overall is not None else "📊 <b>参考均分: 无评分</b>")
     for source in result["sources"]:
-        parts += ["━━━━━━━━━━", f"<b>{source['name']}</b>"]
+        name = '<a href="https://ipok.io">ipok.io</a>' if source["name"] == SOURCE_NAMES["ipok"] else source["name"]
+        parts += ["━━━━━━━━━━", f"<b>{name}</b>"]
         if not source["ok"]:
             parts.append(f"⚠️ {source['name']} 查询失败: {_esc(source.get('error'))}")
             continue

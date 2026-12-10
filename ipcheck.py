@@ -25,13 +25,13 @@ def num_score(value):
     return _round_half_up(max(0, min(100, number)))
 
 
-def _fetch(url: str):
-    """GET 请求，返回 JSON object 或错误对象。"""
+def _fetch(url: str, *, user_agent=None):
+    """GET 请求，返回 JSON object 或错误对象；可按源指定 User-Agent。"""
     try:
         req = urllib.request.Request(
             url,
             headers={
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                "User-Agent": user_agent if user_agent is not None else "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
                 "Accept": "application/json",
             },
         )

@@ -61,7 +61,7 @@ def test_ip_cmd_schedules_command_and_reply_cleanup_for_all_outcomes(monkeypatch
     )
 
     assert len(calls) == 4
-    assert "双源查 IP 纯净度（ipbot.net + ipx.al）" in calls[0][0]
+    assert "双源查 IP 纯净度（ipbot.net + ipok.io）" in calls[0][0]
     assert all(delay_seconds == 30 for _, delay_seconds, _ in calls)
     assert calls[2][0] == "report"
     assert calls[2][2]["parse_mode"] == bot.ParseMode.HTML
@@ -91,7 +91,7 @@ def test_ip_cmd_calls_aggregate_and_delivers_html_with_cleanup(monkeypatch):
         targets.append(ip)
         return {"ip": ip, "overall": 78, "score_count": 2, "sources": [
             {"name": "ipbot.net", "ok": True, "score": 100, "rows": []},
-            {"name": "ipx.al", "ok": True, "score": 55, "rows": []},
+            {"name": "ipok.io", "ok": True, "score": 55, "rows": []},
         ]}
     async def reply(msg, context, text, delay_seconds, **kwargs):
         calls.append((text, delay_seconds, kwargs))
@@ -104,5 +104,5 @@ def test_ip_cmd_calls_aggregate_and_delivers_html_with_cleanup(monkeypatch):
     text, ttl, kwargs = calls[0]
     assert "参考均分: 78/100" in text
     assert "IP 纯净度检测（双源）" in text
-    assert text.index("<b>ipbot.net</b>") < text.index("<b>ipx.al</b>")
+    assert text.index("<b>ipbot.net</b>") < text.index('<b><a href="https://ipok.io">ipok.io</a></b>')
     assert ttl == 30 and kwargs["parse_mode"] == bot.ParseMode.HTML

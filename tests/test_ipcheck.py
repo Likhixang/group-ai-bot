@@ -45,25 +45,25 @@ def test_fetch_requests_json_with_timeout(monkeypatch):
     assert request.full_url == url
     assert request.get_method() == "GET"
     assert request.get_header("Accept") == "application/json"
-    assert request.get_header("User-agent")
+    assert request.get_header("User-agent") == "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     assert timeout == ipcheck.TIMEOUT == 10
 
 
 @pytest.mark.parametrize("raw", [b"[]", b'"rate limited"', b"null", b"100", b"true"])
 def test_fetch_rejects_non_mapping_json(monkeypatch, raw):
     monkeypatch.setattr(ipcheck.urllib.request, "urlopen", lambda request, timeout: io.BytesIO(raw))
-    assert ipcheck._fetch("https://ipx.al/8.8.8.8/json") == {"_error": "unexpected JSON response"}
+    assert ipcheck._fetch("https://ipok.io/api/ip?ip=8.8.8.8") == {"_error": "unexpected JSON response"}
 
 
 @pytest.mark.parametrize("raw", [b"<html>403</html>", b"{", b"\xff"])
 def test_fetch_converts_json_and_decode_errors(monkeypatch, raw):
     monkeypatch.setattr(ipcheck.urllib.request, "urlopen", lambda request, timeout: io.BytesIO(raw))
-    result = ipcheck._fetch("https://ipx.al/8.8.8.8/json")
+    result = ipcheck._fetch("https://ipok.io/api/ip?ip=8.8.8.8")
     assert set(result) == {"_error"} and result["_error"]
 
 
 @pytest.mark.parametrize("error", [
-    urllib.error.HTTPError("https://ipx.al/8.8.8.8/json", 403, "Forbidden", Message(), None),
+    urllib.error.HTTPError("https://ipok.io/api/ip?ip=8.8.8.8", 403, "Forbidden", Message(), None),
     urllib.error.URLError("unreachable"), TimeoutError("timed out"),
 ])
 def test_fetch_converts_network_errors(monkeypatch, error):
@@ -71,4 +71,4 @@ def test_fetch_converts_network_errors(monkeypatch, error):
         raise error
 
     monkeypatch.setattr(ipcheck.urllib.request, "urlopen", urlopen)
-    assert ipcheck._fetch("https://ipx.al/8.8.8.8/json") == {"_error": str(error)}
+    assert ipcheck._fetch("https://ipok.io/api/ip?ip=8.8.8.8") == {"_error": str(error)}
