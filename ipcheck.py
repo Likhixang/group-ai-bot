@@ -2,7 +2,7 @@
 """
 IP 纯净度检测核心模块
 基于 https://ip.net.coffee/ 提供的数据源进行查询与评估：
-- 主查询: /api/ip/lookup/{ip}
+- 主查询: /api/iprisk/{ip}
 - 增强接口: /api/ipv2/radar/{asn}、/api/ipv2/dnsbl/{ip}、/api/ipv2/heat/{ip}、/api/ipv2/bgp/{ip}
 """
 
@@ -16,7 +16,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-API_URL = "https://ip.net.coffee/api/ip/lookup/{ip}"
+API_URL = "https://ip.net.coffee/api/iprisk/{ip}"
 RADAR_URL = "https://ip.net.coffee/api/ipv2/radar/{asn}"
 DNSBL_URL = "https://ip.net.coffee/api/ipv2/dnsbl/{ip}"
 HEAT_URL = "https://ip.net.coffee/api/ipv2/heat/{ip}"
@@ -65,7 +65,9 @@ def _flag(cc: str) -> str:
         return ""
 
 
-def _score_color(score: int) -> str:
+def _score_color(score: int | None) -> str:
+    if score is None:
+        return "ℹ️"
     if score >= 85:
         return "🟢"
     elif score >= 70:
@@ -78,7 +80,9 @@ def _score_color(score: int) -> str:
         return "❌"
 
 
-def _risk_label(score: int) -> str:
+def _risk_label(score: int | None) -> str:
+    if score is None:
+        return "无评分"
     if score >= 85:
         return "高纯净"
     elif score >= 70:
@@ -105,6 +109,19 @@ def _is_valid_asn(asn_val) -> bool:
 
 def _round_half_up(x: float) -> int:
     return int(math.floor(x + 0.5))
+
+
+def num_score(value):
+    """对齐 Egern：有限数字/数字字符串四舍五入到 0–100，缺失不补分。"""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return None
+    try:
+        number = float(value)
+    except (ValueError, OverflowError):
+        return None
+    if not math.isfinite(number):
+        return None
+    return _round_half_up(max(0, min(100, number)))
 
 
 def _leading_float(val):
@@ -376,8 +393,8 @@ def check_ip(ip: str) -> dict:
     encoded_ip = urllib.parse.quote(clean_ip, safe="")
     result = {
         "ip": clean_ip,
-        "score": 100,
-        "risk_level": "高纯净",
+        "score": None,
+        "risk_level": "无评分",
         "is_proxy": False,
         "is_vpn": False,
         "is_tor": False,
@@ -430,16 +447,11 @@ def check_ip(ip: str) -> dict:
     result["sources"]["ip.net.coffee"] = data if "_error" not in data else {}
 
     if "_error" in data or not data:
-        result["error"] = data.get("_error", "unknown error")
+        result["error"] = data.get("_error") or "unknown error"
         return result
 
     # 信任评分
-    trust_score = data.get("trust_score")
-    if trust_score is not None and isinstance(trust_score, (int, float)):
-        score = int(trust_score)
-    else:
-        score = 100
-    score = max(0, min(100, score))
+    score = num_score(data.get("trust_score"))
     result["score"] = score
     result["risk_level"] = _risk_label(score)
 
@@ -595,7 +607,7 @@ def check_ip(ip: str) -> dict:
 def format_report(result: dict, header: bool = True) -> str:
     """格式化为 Telegram HTML 报告
 
-    header=False 时省略标题、IP 行与数据源脚注，供双源报告拼接使用。
+    header=False 时省略标题、IP 行与数据源脚注，供三源报告拼接使用。
     """
     ip = result["ip"]
     score = result["score"]
@@ -612,7 +624,11 @@ def format_report(result: dict, header: bool = True) -> str:
         lines.append("🛡 <b>IP 纯净度检测</b>")
         lines.append(f"📍 <code>{esc(ip)}</code>")
         lines.append("")
-    lines.append(f"{color} <b>评分: {score}/100</b> — {risk}")
+    if result.get("error"):
+        lines.append(f"⚠️ Net.Coffee 查询失败: {esc(result['error'])}")
+        return "\n".join(lines)
+    score_text = f"评分: {score}/100" if score is not None else "无评分"
+    lines.append(f"{color} <b>{score_text}</b> — {risk}")
     lines.append("")
 
     parts = []
@@ -672,7 +688,7 @@ def format_report(result: dict, header: bool = True) -> str:
     if result.get("rpki_status"):
         rpki_map = {"valid": "RPKI 有效", "invalid": "RPKI 无效", "not_found": "RPKI 未宣告"}
         rpki_text = rpki_map.get(result["rpki_status"].lower(), f"RPKI {result['rpki_status']}")
-        cidr_parts.append(rpki_text)
+        cidr_parts.append(esc(rpki_text))
     if cidr_parts:
         lines.append(f"🛣 <b>路由:</b> {' · '.join(cidr_parts)}")
 
@@ -827,7 +843,10 @@ def format_short(ip: str, result: dict) -> str:
     color = _score_color(result["score"])
     tags = result.get("tags", [])
     tag_str = f" · {' '.join(tags[:3])}" if tags else ""
-    return f"{color} `{ip}`: **{result['score']}/100** ({result['risk_level']}){tag_str}"
+    if result.get("error"):
+        return f"⚠️ `{ip}`: Net.Coffee 查询失败"
+    score_text = f"{result['score']}/100" if result["score"] is not None else "无评分"
+    return f"{color} `{ip}`: **{score_text}** ({result['risk_level']}){tag_str}"
 
 
 def is_valid_ip(ip: str) -> bool:

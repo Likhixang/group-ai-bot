@@ -1,0 +1,21 @@
+{
+  "asn": 15169,
+  "checked_at": "2026-12-10T00:27:09.563545066Z",
+  "city": "Mountain View",
+  "country": "United States",
+  "flags": {
+    "abuser": false,
+    "crawler": false,
+    "datacenter": true,
+    "mobile": false,
+    "proxy": false,
+    "residential": false,
+    "tor": false,
+    "vpn": false
+  },
+  "ip": "8.8.8.8",
+  "isp": "Google LLC",
+  "region": "California",
+  "score": 100,
+  "status": "good"
+}

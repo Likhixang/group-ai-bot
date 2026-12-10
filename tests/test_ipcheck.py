@@ -7,7 +7,8 @@ def test_check_ip_ignores_non_mapping_source_payloads(monkeypatch):
     result = ipcheck.check_ip("8.8.8.8")
 
     assert result["ip"] == "8.8.8.8"
-    assert result["score"] == 100
+    assert result["score"] is None
+    assert result["error"]
     assert result["sources"]["ip.net.coffee"] == {}
 
 
