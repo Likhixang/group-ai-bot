@@ -1,189 +1,74 @@
+"""/ip 通用工具测试；HTTP 响应均为合成离线输入。"""
+
+import io
+from email.message import Message
+import urllib.error
+
+import pytest
+
 import ipcheck
 
 
-def test_check_ip_ignores_non_mapping_source_payloads(monkeypatch):
-    monkeypatch.setattr(ipcheck, "_fetch", lambda url: "rate limited")
-
-    result = ipcheck.check_ip("8.8.8.8")
-
-    assert result["ip"] == "8.8.8.8"
-    assert result["score"] is None
-    assert result["error"]
-    assert result["sources"]["ip.net.coffee"] == {}
+@pytest.mark.parametrize("ip", [
+    "8.8.8.8", "0.0.0.0", "255.255.255.255", "::1",
+    "2001:4860:4860::8888", "[2001:4860:4860::8888]", "::ffff:192.0.2.1",
+])
+def test_is_valid_ip_accepts_ipv4_and_ipv6(ip):
+    assert ipcheck.is_valid_ip(ip) is True
 
 
-def test_check_ip_parses_net_coffee_response(monkeypatch):
-    sample_payload = {
-        "ip": "1.1.1.1",
-        "country": "Australia",
-        "countryCode": "au",
-        "region": "Queensland",
-        "city": "South Brisbane",
-        "isp": "Cloudflare, Inc.",
-        "asn": 13335,
-        "asOrganization": "Cloudflare, Inc.",
-        "trust_score": 41,
-        "is_datacenter": True,
-        "isResidential": False,
-        "is_vpn": False,
-        "is_proxy": False,
-        "is_tor": False,
-        "is_abuser": False,
-        "is_crawler": False,
-        "is_mobile": False,
-        "rdns": "one.one.one.one",
-        "ai_verdict": {
-            "label": "公共 DNS 任播",
-            "reasoning": "Cloudflare Public DNS",
-        },
-    }
-    monkeypatch.setattr(ipcheck, "_fetch", lambda url: sample_payload)
-
-    result = ipcheck.check_ip("1.1.1.1")
-    assert result["score"] == 41
-    assert result["risk_level"] == "严重污染"
-    assert result["is_datacenter"] is True
-    assert result["asn"] == "AS13335 Cloudflare, Inc."
-    assert "公共 DNS 任播" in result["tags"]
-
-    report = ipcheck.format_report(result)
-    assert "1.1.1.1" in report
-    assert "Net.Coffee" in report
-    assert "评分: 41/100" in report
+@pytest.mark.parametrize("ip", [
+    "", "invalid", "256.1.1.1", "1.2.3", "01.2.3.4", "1.2.3.4/24",
+    "8.8.8.8:443", "2001:db8:::1", " 8.8.8.8 ",
+])
+def test_is_valid_ip_rejects_invalid_addresses(ip):
+    assert ipcheck.is_valid_ip(ip) is False
 
 
-def _lookup_payload(**overrides):
-    payload = {
-        "ip": "203.0.113.9",
-        "country": "United States",
-        "countryCode": "us",
-        "registered_country": "United States",
-        "registered_country_code": "us",
-        "region": "California",
-        "city": "Los Angeles",
-        "isp": "Example ISP",
-        "company_type": "isp",
-        "asn": 64500,
-        "asOrganization": "Example ASN",
-        "trust_score": 88,
-        "is_datacenter": False,
-        "isResidential": True,
-        "is_vpn": False,
-        "is_proxy": False,
-        "is_tor": False,
-        "is_abuser": False,
-        "is_crawler": False,
-        "is_mobile": False,
-        "intelligence": {"abuser_score_raw": "", "abuser_level": "safe"},
-    }
-    payload.update(overrides)
-    return payload
+@pytest.mark.parametrize("value,expected", [(0, 0), (55.49, 55), (55.5, 56), (77.5, 78)])
+def test_round_half_up(value, expected):
+    assert ipcheck._round_half_up(value) == expected
 
 
-def test_check_ip_detects_native_and_broadcast(monkeypatch):
-    monkeypatch.setattr(ipcheck, "_fetch", lambda url: _lookup_payload())
-    native = ipcheck.check_ip("203.0.113.9")
-    assert native["native_status"] == "native"
-    assert "原生 IP" in native["tags"]
-
-    monkeypatch.setattr(
-        ipcheck,
-        "_fetch",
-        lambda url: _lookup_payload(registered_country="Germany", registered_country_code="de"),
-    )
-    broadcast = ipcheck.check_ip("203.0.113.9")
-    assert broadcast["native_status"] == "broadcast"
-    assert "广播 IP" in broadcast["tags"]
-    assert "广播 IP · 注册于" in ipcheck.format_report(broadcast)
-
-
-def test_check_ip_skips_v2_endpoints_for_public_service(monkeypatch):
+def test_fetch_requests_json_with_timeout(monkeypatch):
     calls = []
 
-    def fake_fetch(url):
-        calls.append(url)
-        return _lookup_payload(
-            is_public_service=True,
-            public_service={"service": "Example DNS", "note": "任播"},
-        )
+    def urlopen(request, timeout):
+        calls.append((request, timeout))
+        return io.BytesIO(b'{"ip": "8.8.8.8", "score": 100}')
 
-    monkeypatch.setattr(ipcheck, "_fetch", fake_fetch)
-    result = ipcheck.check_ip("1.1.1.1")
-
-    assert all("/api/ipv2/" not in url for url in calls)
-    assert result["radar"] is None
-    assert result["scene_scores"] is None
-
-
-def test_scene_scores_penalize_datacenter_and_block_regions(monkeypatch):
-    monkeypatch.setattr(
-        ipcheck,
-        "_fetch",
-        lambda url: _lookup_payload(
-            isResidential=False,
-            is_datacenter=True,
-            company_type="hosting",
-            trust_score=90,
-        ),
-    )
-    dc = ipcheck.check_ip("203.0.113.9")
-    assert dc["scene_scores"]["ai"]["score"] <= 8
-
-    monkeypatch.setattr(
-        ipcheck,
-        "_fetch",
-        lambda url: _lookup_payload(country="China", countryCode="cn", registered_country_code="cn"),
-    )
-    cn = ipcheck.check_ip("203.0.113.9")
-    assert cn["scene_scores"]["tiktok"] == {"score": 0, "blocked": True, "verdict": "地区不可用"}
+    monkeypatch.setattr(ipcheck.urllib.request, "urlopen", urlopen)
+    url = "https://api.ipbot.net/api/ip/health?ip=8.8.8.8"
+    assert ipcheck._fetch(url) == {"ip": "8.8.8.8", "score": 100}
+    assert len(calls) == 1
+    request, timeout = calls[0]
+    assert request.full_url == url
+    assert request.get_method() == "GET"
+    assert request.get_header("Accept") == "application/json"
+    assert request.get_header("User-agent")
+    assert timeout == ipcheck.TIMEOUT == 10
 
 
-def test_parse_dnsbl_filters_spamhaus_pbl():
-    raw = {
-        "supported": True,
-        "results": [
-            {"engine": "Spamhaus ZEN", "zone": "zen.spamhaus.org", "listed": True, "codes": ["127.0.0.10"]},
-            {"engine": "Spamhaus ZEN", "zone": "zen.spamhaus.org", "listed": True, "codes": ["127.0.0.2"]},
-            {"engine": "SpamCop BL", "zone": "bl.spamcop.net", "listed": False, "status": "nxdomain"},
-            {"engine": "DroneBL", "zone": "dnsbl.dronebl.org", "listed": False, "status": "timeout"},
-        ],
-    }
-    parsed = ipcheck._parse_dnsbl(raw)
-
-    assert parsed["total"] == 4
-    assert parsed["pbl_filtered"] == 1
-    assert parsed["clean"] == 2
-    assert parsed["timeout"] == 1
-    assert [x["engine"] for x in parsed["listed"]] == ["Spamhaus ZEN"]
+@pytest.mark.parametrize("raw", [b"[]", b'"rate limited"', b"null", b"100", b"true"])
+def test_fetch_rejects_non_mapping_json(monkeypatch, raw):
+    monkeypatch.setattr(ipcheck.urllib.request, "urlopen", lambda request, timeout: io.BytesIO(raw))
+    assert ipcheck._fetch("https://ipx.al/8.8.8.8/json") == {"_error": "unexpected JSON response"}
 
 
-def test_parse_radar_adjusts_by_risk_signals():
-    raw = {"ok": True, "human": 50.0, "range": "28d"}
-    plain = ipcheck._parse_radar(raw, {"is_proxy": False, "is_vpn": False, "is_tor": False})
-    assert plain["human"] == 50.0
-    assert plain["bot"] == 50.0
-
-    proxied = ipcheck._parse_radar(raw, {"is_proxy": True})
-    assert proxied["human"] == 30.0
-    assert proxied["bot"] == 70.0
-
-    assert ipcheck._parse_radar({"ok": False}, {}) is None
+@pytest.mark.parametrize("raw", [b"<html>403</html>", b"{", b"\xff"])
+def test_fetch_converts_json_and_decode_errors(monkeypatch, raw):
+    monkeypatch.setattr(ipcheck.urllib.request, "urlopen", lambda request, timeout: io.BytesIO(raw))
+    result = ipcheck._fetch("https://ipx.al/8.8.8.8/json")
+    assert set(result) == {"_error"} and result["_error"]
 
 
-def test_parse_bgp_keeps_top_three_upstreams():
-    raw = {
-        "prefix": "203.0.113.0/24",
-        "paths": 42,
-        "upstreams": [
-            {"asn": 1, "name": "A", "share": 50.0, "tier1": True},
-            {"asn": 2, "name": "B", "share": 30.0},
-            {"asn": 3, "name": "C", "share": 20.0},
-            {"asn": 4, "name": "D", "share": 10.0},
-        ],
-    }
-    parsed = ipcheck._parse_bgp(raw)
+@pytest.mark.parametrize("error", [
+    urllib.error.HTTPError("https://ipx.al/8.8.8.8/json", 403, "Forbidden", Message(), None),
+    urllib.error.URLError("unreachable"), TimeoutError("timed out"),
+])
+def test_fetch_converts_network_errors(monkeypatch, error):
+    def urlopen(request, timeout):
+        raise error
 
-    assert parsed["prefix"] == "203.0.113.0/24"
-    assert [u["asn"] for u in parsed["upstreams"]] == [1, 2, 3]
-    assert parsed["upstreams"][0]["tier1"] is True
-    assert ipcheck._parse_bgp({"upstreams": []}) is None
+    monkeypatch.setattr(ipcheck.urllib.request, "urlopen", urlopen)
+    assert ipcheck._fetch("https://ipx.al/8.8.8.8/json") == {"_error": str(error)}

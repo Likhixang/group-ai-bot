@@ -1,4 +1,4 @@
-"""/ip 三源聚合与精简 Telegram HTML 报告，对齐 Egern IPCheck shared。"""
+"""/ip 双源聚合与精简 Telegram HTML 报告，对齐 Egern IPCheck shared。"""
 
 from concurrent.futures import ThreadPoolExecutor
 from html import escape
@@ -8,8 +8,8 @@ from urllib.parse import quote
 
 import ipcheck
 
-SOURCE_IDS = ("nc", "ipbot", "ipx")
-SOURCE_NAMES = {"nc": "Net.Coffee", "ipbot": "ipbot.net", "ipx": "ipx.al"}
+SOURCE_IDS = ("ipbot", "ipx")
+SOURCE_NAMES = {"ipbot": "ipbot.net", "ipx": "ipx.al"}
 IPBOT_URL = "https://api.ipbot.net/api/ip/health?ip={ip}"
 IPX_URL = "https://ipx.al/{ip}/json"
 
@@ -28,18 +28,9 @@ def _network(kind):
 
 
 def normalize(source: str, data: dict) -> dict:
-    """将三个接口的核心字段归一化；不为缺失评分补值。"""
+    """将两个接口的核心字段归一化；不为缺失评分补值。"""
     rows = []
-    if source == "nc":
-        score = ipcheck.num_score(data.get("trust_score"))
-        location = [data.get("city") or data.get("region"), data.get("country") or data.get("countryCode")]
-        org = data.get("asOrganization")
-        kind = "住宅 IP" if data.get("isResidential") is True else "机房 IP" if data.get("is_datacenter") is True else "类型未知"
-        rows += [("网络类型", kind), ("滥用等级", data.get("abuser_score")),
-                 ("AI 判定", _obj(data.get("ai_verdict")).get("label")), ("RPKI", data.get("rpki_status"))]
-        rows += [(label, _tri(data.get(key))) for key, label in
-                 (("is_proxy", "代理"), ("is_vpn", "VPN"), ("is_tor", "Tor"), ("is_abuser", "滥用"), ("is_crawler", "爬虫"))]
-    elif source == "ipbot":
+    if source == "ipbot":
         score = ipcheck.num_score(data.get("score"))
         location = [data.get("city") or data.get("region"), data.get("country")]
         org = data.get("isp")
@@ -79,35 +70,29 @@ def _failed(source, error):
 
 
 def query_source(source: str, ip: str) -> dict:
-    """查询单源。Net.Coffee 不检查响应 IP，其余两源按 Egern 校验。"""
+    """查询单源，两源均按 Egern 校验响应 IP。"""
     try:
-        if source == "nc":
-            result = ipcheck.check_ip(ip)
-            if result.get("error"):
-                return _failed(source, result["error"])
-            data = result["sources"]["ip.net.coffee"]
-        else:
-            url = IPBOT_URL if source == "ipbot" else IPX_URL
-            data = ipcheck._fetch(url.format(ip=quote(ip, safe="")))
-            if not isinstance(data, dict) or not data:
-                raise ValueError("JSON 响应无效")
-            if "_error" in data:
-                return _failed(source, data["_error"])
-            try:
-                returned_ip = ipaddress.ip_address(data.get("ip", ""))
-            except (ValueError, TypeError):
-                raise ValueError("响应缺少有效 IP") from None
-            if returned_ip != ipaddress.ip_address(ip):
-                raise ValueError("返回 IP 不一致")
+        url = IPBOT_URL if source == "ipbot" else IPX_URL
+        data = ipcheck._fetch(url.format(ip=quote(ip, safe="")))
+        if not isinstance(data, dict) or not data:
+            raise ValueError("JSON 响应无效")
+        if "_error" in data:
+            return _failed(source, data["_error"])
+        try:
+            returned_ip = ipaddress.ip_address(data.get("ip", ""))
+        except (ValueError, TypeError):
+            raise ValueError("响应缺少有效 IP") from None
+        if returned_ip != ipaddress.ip_address(ip):
+            raise ValueError("返回 IP 不一致")
         return normalize(source, data)
     except Exception as exc:
         return _failed(source, exc)
 
 
 def check_all(ip: str) -> dict:
-    """并发查询固定三源，按 nc/ipbot/ipx 排序，仅有效可用评分求均分。"""
+    """并发查询固定双源，按 ipbot/ipx 排序，仅有效可用评分求均分。"""
     clean_ip = ip.strip("[]")
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=2) as pool:
         futures = [pool.submit(query_source, source, clean_ip) for source in SOURCE_IDS]
         sources = [future.result() for future in futures]
     scores = [s["score"] for s in sources if s["ok"] and s["score"] is not None]
@@ -136,8 +121,8 @@ def _esc(value, limit=96):
 
 
 def format_report(result: dict) -> str:
-    """只展示核心字段，三源分段有界，完整 HTML 总长严格小于 4096。"""
-    parts = ["🛡 <b>IP 纯净度检测（三源）</b>", f"📍 <code>{_esc(result['ip'])}</code>"]
+    """只展示核心字段，双源分段有界，完整 HTML 总长严格小于 4096。"""
+    parts = ["🛡 <b>IP 纯净度检测（双源）</b>", f"📍 <code>{_esc(result['ip'])}</code>"]
     overall = result["overall"]
     parts.append(f"📊 <b>参考均分: {overall}/100</b>（{result['score_count']} 源有效评分）" if overall is not None else "📊 <b>参考均分: 无评分</b>")
     for source in result["sources"]:
