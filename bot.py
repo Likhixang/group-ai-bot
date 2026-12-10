@@ -86,7 +86,6 @@ ALLOWED_TOPIC_IDS = {
     x.strip() for x in os.getenv("ALLOWED_TOPIC_IDS", "").split(",") if x.strip()
 }
 PIN_TARGET_CHAT_ID = int(os.getenv("PIN_TARGET_CHAT_ID", "-1003757376633"))
-STATUS_API_URL = os.getenv("STATUS_API_URL", "http://status-monitor:8000/api/status").strip()
 PIN_TARGET_TOPIC_ID = os.getenv("PIN_TARGET_TOPIC_ID", "1").strip()
 PIN_TZ = os.getenv("PIN_TZ", "Asia/Shanghai").strip()
 PIN_HOUR = int(os.getenv("PIN_HOUR", "0"))
@@ -215,9 +214,11 @@ OPENROUTER_MODEL_URL = "https://openrouter.ai/api/v1/model"
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
 OPENROUTER_CACHE_TTL = max(0, int(os.getenv("OPENROUTER_CACHE_TTL", "3600")))
 MODELS_DEV_MODELS_URL = "https://models.dev/models.json"
+MODELS_DEV_PRICES_URL = "https://models.dev/api.json"
 MODELS_DEV_CACHE_TTL = max(0, int(os.getenv("MODELS_DEV_CACHE_TTL", "3600")))
 _OPENROUTER_CACHE: dict[str, tuple[float, list[dict]]] = {}
 _MODELS_DEV_CACHE: Optional[tuple[float, dict]] = None
+_MODELS_DEV_PRICE_CACHE: Optional[tuple[float, dict]] = None
 WEB_SEARCH_TRIGGERS = (
     "搜索", "搜一下", "查一下", "查查", "联网", "上网", "最新", "新闻",
     "今天", "现在", "recent", "latest", "news", "search", "web",
@@ -3684,7 +3685,7 @@ async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             "/ping 域名 — 从全球节点测延迟（支持指定 DNS/地区）\n"
             "/http URL — 从全球节点 HTTP 测速（支持指定地区）\n"
             "/context 模型名 — 查询 OpenRouter/models.dev 上的上下文长度\n"
-            "/status [模型名] — 查看模型可用率（不带参数=全量；带模型名=查单个/模糊匹配）\n"
+            "/price 模型ID — 查询 models.dev 模型价格（USD / 百万 tokens）\n"
             "/new — 清空你在此聊天的记忆\n"
             "/clear — 删除你与 AI 的对话消息\n"
             "/force_new — 强制清空本群所有人上下文（仅超管）\n"
@@ -3826,269 +3827,159 @@ async def context_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     )
 
 
-# ---------- /status 图片渲染 ----------
+# ---------- /price ----------
 
-_STATUS_COLORS = {
-    "bg": (13, 17, 23), "card": (22, 27, 34), "border": (48, 54, 61),
-    "txt": (230, 237, 243), "sub": (139, 148, 158),
-    "green": (63, 185, 80), "yellow": (210, 153, 34), "red": (248, 81, 73),
-    "gray": (110, 118, 129), "blue": (88, 166, 255),
-}
+async def _fetch_models_dev_prices() -> dict:
+    """Fetch provider pricing separately from the price-free canonical catalog."""
+    global _MODELS_DEV_PRICE_CACHE
+    now = time.monotonic()
+    if (
+        MODELS_DEV_CACHE_TTL > 0
+        and _MODELS_DEV_PRICE_CACHE is not None
+        and now - _MODELS_DEV_PRICE_CACHE[0] < MODELS_DEV_CACHE_TTL
+    ):
+        return _MODELS_DEV_PRICE_CACHE[1]
 
-
-def _status_font(bold: bool = False):
-    """容器 /app/fonts 优先，宿主机 fonts 目录兜底。"""
-    name = "MapleMono-NF-CN-Bold.ttf" if bold else "MapleMono-NF-CN-Regular.ttf"
-    for base in ("/app/fonts", os.path.expanduser("~/.local/share/fonts")):
-        p = os.path.join(base, name)
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError(f"status font not found: {name}")
-
-
-def _status_fmt_pct(v: float | None) -> str:
-    if v is None:
-        return "—"
-    s = f"{v:.1f}"
-    return s[:-2] if s.endswith(".0") else s
-
-
-def _status_icon_color(status: str):
-    c = _STATUS_COLORS
-    return c["green"] if status == "up" else c["red"] if status == "down" else c["yellow"]
+    async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+        response = await client.get(
+            MODELS_DEV_PRICES_URL,
+            headers={"Accept": "application/json", "User-Agent": "anyincubation_bot/1.0"},
+        )
+        response.raise_for_status()
+        data = response.json()
+    if not isinstance(data, dict) or not data or not all(
+        isinstance(provider, dict) and isinstance(provider.get("models"), dict)
+        for provider in data.values()
+    ):
+        raise RuntimeError("models.dev returned an invalid pricing catalog")
+    _MODELS_DEV_PRICE_CACHE = (time.monotonic(), data)
+    return data
 
 
-def _status_pct_color(v: float | None):
-    c = _STATUS_COLORS
-    if v is None:
-        return c["gray"]
-    return c["green"] if v >= 90 else c["yellow"] if v >= 60 else c["red"]
-
-
-def _render_status_image(data: dict, query: str = "") -> bytes | None:
-    """渲染状态卡片 PNG（全量 / 模型查询两种模式）。query 无匹配返回 None。"""
-    from io import BytesIO as _BytesIO
-
-    c = _STATUS_COLORS
-    W, PAD, ROW_H = 1080, 44, 42
-    GROUPS = data.get("groups", [])
-    SUMMARY = data.get("summary", {})
-
-    def font(size, bold=False):
-        return ImageFont.truetype(_status_font(bold), size)
-
-    def fmt_pct(v):
-        return _status_fmt_pct(v)
-
-    # ---------- 构建内容行 ----------
-    # rows: ("head", gname) | ("target", name, tup) | ("model", status, mname, up, latest, cnt, paused)
-    rows: list[tuple] = []
-    matches: list[tuple] = []
-    q = query.strip().lower()
-
-    if q:
-        for g in GROUPS:
-            gname = g.get("group", "默认")
-            for t in g.get("targets", []):
-                for m in t.get("models", []):
-                    name = m.get("name", "")
-                    if name.lower() == q:
-                        matches.append((gname, t, m))
-                    elif q in name.lower():
-                        matches.append((gname, t, m))
-        if not matches:
-            return None
-        group_order: list[str] = []
-        for gn, _t, _m in matches:
-            if gn not in group_order:
-                group_order.append(gn)
-        for gn in group_order:
-            rows.append(("head", gn))
-            for g2, t, m in matches:
-                if g2 != gn:
-                    continue
-                okc, tc = m.get("ok_count"), m.get("total_count")
-                rows.append(("model", m.get("status", "unknown"), m.get("name", "?"),
-                             fmt_pct(m.get("uptime")), fmt_pct(m.get("latest_uptime")),
-                             f"{okc}/{tc}" if okc is not None and tc is not None else "",
-                             t.get("name", "?"), t.get("paused", False)))
-    else:
-        for g in GROUPS:
-            gname = g.get("group", "默认")
-            targets = g.get("targets", [])
-            if not targets:
+def _find_model_prices(providers: dict, model_id: str) -> list[tuple[str, str, dict]]:
+    """Match exact IDs, preferring an explicit provider or the native provider."""
+    query = model_id.strip().lower()
+    explicit = []
+    matches = []
+    for provider_id, provider in providers.items():
+        for key, model in provider["models"].items():
+            entry_id = str(model.get("id") or key)
+            canonical = str(model.get("canonical_model_id") or "")
+            identifiers = {key.lower(), entry_id.lower(), canonical.lower()} - {""}
+            qualified = f"{provider_id}/{entry_id}".lower()
+            result = (provider_id, entry_id, model)
+            if query == qualified:
+                explicit.append(result)
+            if query not in identifiers and not (
+                "/" not in query
+                and any(identifier.rsplit("/", 1)[-1] == query for identifier in identifiers)
+            ):
                 continue
-            rows.append(("head", gname))
-            for t in targets:
-                models = t.get("models", [])
-                if not models:
+            matches.append(result)
+    # Infer the model lab from canonical IDs, not from a short reseller ID.
+    owners = {
+        str(model["canonical_model_id"]).split("/", 1)[0]
+        for _, _, model in matches if model.get("canonical_model_id")
+    }
+    native = [result for result in matches if result[0] in owners]
+    return explicit or native or matches
+
+
+def _format_model_price(provider_id: str, model_id: str, model: dict) -> str:
+    fields = (
+        ("input", "输入"), ("output", "输出"), ("cache_read", "缓存读取"),
+        ("cache_write", "缓存写入"), ("reasoning", "推理"),
+    )
+
+    def price_lines(cost):
+        if not isinstance(cost, dict):
+            return []
+        return [
+            f"{label}：<code>${value}</code>"
+            for key, label in fields
+            if isinstance(value := cost.get(key), (int, float))
+            and not isinstance(value, bool) and 0 <= value < float("inf")
+        ]
+
+    lines = [
+        f"<b>模型价格</b> · <code>{escape(model_id)}</code>",
+        f"渠道：<code>{escape(provider_id)}</code>",
+        "单位：USD / 百万 tokens",
+    ]
+    cost = model.get("cost")
+    lines.extend(price_lines(cost) or ["models.dev 暂未收录此模型的价格。"])
+    if isinstance(cost, dict):
+        tiers = cost.get("tiers")
+        if isinstance(tiers, list) and tiers:
+            for tier_cost in tiers:
+                if not isinstance(tier_cost, dict):
                     continue
-                rows.append(("target", t.get("name", "?"), t.get("uptime"),
-                             t.get("paused", False)))
-                for m in models:
-                    okc, tc = m.get("ok_count"), m.get("total_count")
-                    rows.append(("model", m.get("status", "unknown"), m.get("name", "?"),
-                                 fmt_pct(m.get("uptime")), fmt_pct(m.get("latest_uptime")),
-                                 f"{okc}/{tc}" if okc is not None and tc is not None else "",
-                                 "", False))
-
-    # ---------- 布局 ----------
-    title_h = 66 if q else 64
-    kpi_h = 30 if not q else 0
-    body_h = 0
-    for r in rows:
-        body_h += 34 if r[0] == "head" else ROW_H
-    footer_h = 44
-    card_h = PAD + title_h + kpi_h + body_h + footer_h + PAD + (10 if q else 0)
-
-    img = Image.new("RGB", (W, card_h), c["bg"])
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle([12, 12, W - 12, card_h - 12], radius=18,
-                        fill=c["card"], outline=c["border"], width=2)
-    y = PAD
-
-    # 标题
-    if q:
-        d.text((PAD, y), "模型查询", font=font(34, True), fill=c["txt"])
-        d.text((PAD, y + 40), q, font=font(26, True), fill=c["blue"])
-        tw = d.textlength(f"{len(matches)} 处", font=font(24, True))
-        d.text((W - PAD - tw, y + 42), f"{len(matches)} 处", font=font(24, True), fill=c["sub"])
-    else:
-        d.text((PAD, y), "AI 模型可用率", font=font(34, True), fill=c["txt"])
-        avail, total = SUMMARY.get("available", 0), SUMMARY.get("total_models", 0)
-        t = f"● {avail}/{total} 在线"
-        tw = d.textlength(t, font=font(26, True))
-        d.text((W - PAD - tw, y + 6), t, font=font(26, True), fill=c["green"])
-        y += title_h
-        kpis = []
-        if SUMMARY.get("uptime") is not None:
-            kpis.append(("综合", fmt_pct(SUMMARY["uptime"])))
-        if SUMMARY.get("latest_uptime") is not None:
-            kpis.append(("最新", fmt_pct(SUMMARY["latest_uptime"])))
-        if SUMMARY.get("abnormal_channels"):
-            kpis.append(("异常", str(SUMMARY["abnormal_channels"])))
-        if kpis:
-            d.text((PAD, y), "  ·  ".join(f"{k} {v}%" for k, v in kpis),
-                   font=font(24), fill=c["sub"])
-        y += kpi_h + 8
-    if q:
-        y += title_h + 4
-
-    # 右侧列布局（综合 / 最新 两列，列头画在目标行右侧）
-    col_fs = 24
-    col_w = d.textlength("100.0%", font=font(col_fs))
-    n_cols = 2
-    right_xs: list[tuple[float, str]] = []
-    x_cursor = W - PAD
-    for lb in reversed(["综合", "最新"][:n_cols]):
-        x_cursor -= col_w
-        right_xs.insert(0, (x_cursor, lb))
-        x_cursor -= 36
-
-    def draw_col_headers(yy: float) -> None:
-        """列头小字，右对齐到数据列右边缘。"""
-        for rx, lb in right_xs:
-            tw = d.textlength(lb, font=font(18, True))
-            d.text((rx + col_w - tw, yy), lb, font=font(18, True), fill=c["sub"])
-
-    # 内容行
-    for r in rows:
-        if r[0] == "head":
-            d.text((PAD, y), "━ " + r[1], font=font(24, True), fill=c["sub"])
-            if q:
-                # 查询模式无 target 行，列头画在分组行右侧
-                draw_col_headers(y + 6)
-            y += 34
-        elif r[0] == "target":
-            tname, _, paused = r[1], r[2], r[3]
-            tname = ("⏸ " if paused else "") + tname
-            d.text((PAD, y + 4), tname, font=font(26, True), fill=c["txt"])
-            draw_col_headers(y + 10)
-            y += ROW_H
-        else:
-            status, mname, up, latest, _, tgt, paused = r[1], r[2], r[3], r[4], r[5], r[6], r[7]
-            cy = y + ROW_H // 2
-            d.ellipse([PAD + 2, cy - 7, PAD + 16, cy + 7],
-                      fill=_status_icon_color(status))
-            x = PAD + 30
-            if tgt:
-                tgt = ("⏸ " if paused else "") + tgt
-                d.text((x, y + 6), tgt, font=font(24, True), fill=c["txt"])
-                x += d.textlength(tgt, font=font(24, True)) + 14
-                d.text((x, y + 8), "/", font=font(22), fill=c["sub"])
-                x += d.textlength("/", font=font(22)) + 14
-            d.text((x, y + 6), mname, font=font(24), fill=c["txt"])
-            for (rx, lb), v in zip(right_xs, [up, latest]):
-                try:
-                    col_c = _status_pct_color(float(v))
-                except ValueError:
-                    col_c = c["gray"]
-                d.text((rx, y + 6), v + "%", font=font(col_fs), fill=col_c)
-            y += ROW_H
-
-    y += 10
-    ga = data.get("generated_at", "")
-    try:
-        cn = datetime.strptime(ga, "%Y-%m-%d %H:%M:%S").replace(
-            tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo("Asia/Shanghai"))
-        ts = cn.strftime("%Y-%m-%d %H:%M:%S")
-    except Exception:
-        ts = ga
-    d.text((PAD, y + 4), f"北京时间 {ts}", font=font(20), fill=c["sub"])
-
-    buf = _BytesIO()
-    img.save(buf, format="PNG")
-    return buf.getvalue()
+                tier = tier_cost.get("tier") or {}
+                size = tier.get("size")
+                values = price_lines(tier_cost)
+                if tier.get("type") == "context" and isinstance(size, (int, float)) and values:
+                    lines.append(f"\n<b>上下文超过 {size:g} tokens</b>")
+                    lines.extend(values)
+        elif isinstance(cost.get("context_over_200k"), dict):
+            values = price_lines(cost["context_over_200k"])
+            if values:
+                lines.append("\n<b>上下文超过 200000 tokens</b>")
+                lines.extend(values)
+    lines.append('\n来源：<a href="https://models.dev">models.dev</a>（默认档位，非实际账单）')
+    return "\n".join(lines)
 
 
-async def status_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """从 status-monitor 拉取数据，渲染状态卡片图片。用法：/status [模型名]"""
+async def price_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     msg = update.effective_message
     chat = update.effective_chat
     if not msg or not chat:
         return
     uid = msg.from_user.id if msg.from_user else None
     if not _is_private_super_admin(chat, uid):
-        if not _is_allowed_chat(chat):
+        if not _is_allowed_chat(chat) or not _is_allowed_topic(msg):
             await _reply_not_allowed_and_cleanup(msg, context)
             return
-        if not _is_allowed_topic(msg):
-            await _reply_not_allowed_and_cleanup(msg, context)
-            return
-
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            resp = await client.get(STATUS_API_URL)
-            if resp.status_code != 200:
-                await _reply_and_cleanup(
-                    msg, context, f"❌ status-monitor 返回 {resp.status_code}")
-                return
-            data = resp.json()
-    except Exception as e:
-        await _reply_and_cleanup(msg, context, f"❌ 无法连接 status-monitor：{e}")
-        return
-
-    query = " ".join(context.args or []).strip()
-    try:
-        png = _render_status_image(data, query=query)
-    except Exception as e:
-        logger.error("status_cmd render failed: %s", e, exc_info=True)
-        await _reply_and_cleanup(msg, context, f"❌ 渲染状态图片失败：{e}")
-        return
-
-    if png is None:
-        await _reply_and_cleanup(msg, context, f"🔍 没找到包含「{escape(query)}」的模型")
-        return
-
-    sent = await msg.reply_photo(photo=BytesIO(png), filename="status.png")
-    # 跟随全局约定：NOTICE_DELETE_TTL 秒后删除命令与图片
-    context.application.create_task(
-        _delete_messages_later(
-            context,
-            msg.chat_id,
-            [msg.message_id, sent.message_id],
+    args = context.args or []
+    if len(args) != 1:
+        await _reply_and_cleanup(
+            msg, context,
+            "用法：/price <模型ID>\n例如：/price gpt-4.1 或 /price openai/gpt-4.1",
             NOTICE_DELETE_TTL,
         )
+        return
+
+    model_id = args[0].strip()
+    try:
+        providers = await _fetch_models_dev_prices()
+        matches = _find_model_prices(providers, model_id)
+    except Exception:
+        logger.exception("price_cmd: models.dev lookup failed")
+        await _reply_and_cleanup(
+            msg, context, "models.dev 价格查询暂时不可用，请稍后重试。", NOTICE_DELETE_TTL,
+        )
+        return
+    if not matches:
+        await _reply_and_cleanup(
+            msg, context, f"没找到这个模型：{model_id}，请检查模型ID。", NOTICE_DELETE_TTL,
+        )
+        return
+
+    # Ambiguous IDs must not silently acquire an arbitrary provider's price.
+    if len(matches) > 1:
+        choices = "\n".join(
+            f"<code>/price {escape(pid)}/{escape(mid)}</code>"
+            for pid, mid, _ in matches[:5]
+        )
+        await _reply_and_cleanup(
+            msg, context,
+            f"匹配到 {len(matches)} 个渠道，请指定渠道（最多显示 5 个）：\n{choices}",
+            NOTICE_DELETE_TTL, parse_mode=ParseMode.HTML,
+        )
+        return
+    provider_id, entry_id, model = matches[0]
+    await _reply_and_cleanup(
+        msg, context, _format_model_price(provider_id, entry_id, model),
+        NOTICE_DELETE_TTL, parse_mode=ParseMode.HTML, disable_web_page_preview=True,
     )
 
 
@@ -6698,7 +6589,7 @@ async def post_init(application: Application) -> None:
         BotCommand("ping", "ping 测试域名延迟"),
         BotCommand("http", "从全球节点 HTTP 测速"),
         BotCommand("context", "查询模型上下文长度"),
-        BotCommand("status", "查看模型可用率（/status 模型名 查单个）"),
+        BotCommand("price", "查询模型价格（/price 模型ID）"),
         BotCommand("reset", "查询上次和下次 Codex 重置"),
     ]
     await application.bot.set_my_commands(commands)
@@ -6770,7 +6661,7 @@ def main() -> None:
     app.add_handler(CommandHandler("ping", ping_cmd))
     app.add_handler(CommandHandler("http", http_cmd))
     app.add_handler(CommandHandler("context", context_cmd))
-    app.add_handler(CommandHandler("status", status_cmd))
+    app.add_handler(CommandHandler("price", price_cmd))
     app.add_handler(CommandHandler("reset", reset_cmd))
     # group=-4: 最先执行，被动记录用户媒体 file_id（/dc 无头像兜底）
     app.add_handler(

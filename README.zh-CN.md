@@ -60,6 +60,7 @@ docker compose logs -f group-ai-bot
 - `/av 番号`（例如 `/av ABP-001`）：通过 R18.dev 查询封面；到全局清理 TTL 后删除命令与封面结果
 - 回复一张图片后发送 `/av`，或发送图片时在 caption 写 `/av`：通过 AVScan 检索番号；到全局清理 TTL 后删除源图、命令与结果
 - `/ip <IP>`：并发查询 ipbot.net、[IPOK（ipok.io）](https://ipok.io)，按此顺序展示双源纯净度报告。IPOK 使用 `GET https://ipok.io/api/ip?ip=<IP>`；风险值越高越差，仅当 `riskAssessment.scoreAvailable` 严格为 `true` 且风险值是 0–100 内的有限数字时，以 `100 - risk` 转换纯净度。仅可用源的有效评分参与参考均分，缺失或不可用不补 0 或 100，单源失败不影响另一源展示。报告附 IPOK 来源链接，不将服务提示当作实时解锁检测。各源评分口径不同，仅供参考
+- `/price <模型ID>`（例如 `/price gpt-4.1` 或 `/price openai/gpt-4.1`）：通过 models.dev 查询美元／百万 tokens 价格，展示已收录的缓存价和上下文阶梯价；优先原厂渠道，歧义时提示指定渠道/模型ID。沿用 `MODELS_DEV_CACHE_TTL` 缓存（默认 3600 秒），命令和回复按全局 TTL 自动清理；缺失价格不补零。原 `/status` 命令已移除。
 - `/new` 清空你在当前聊天的上下文记忆
 - `/new_group` 清空本群的群聊记忆（仅超管）
 - `/pin 内容` 更新目标话题的每日置顶内容并立即替换旧的受管置顶（仅超管）
