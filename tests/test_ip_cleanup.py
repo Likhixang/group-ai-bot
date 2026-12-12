@@ -54,8 +54,8 @@ def test_ip_cmd_authorization_rejects_before_query(monkeypatch, allow_chat, allo
 
 
 @pytest.mark.parametrize("response,expected", [
-    (({"country": "加拿大"}, {"asn": "AS13335"}), "归属地：加拿大"),
-    (({}, {}), "ipqry.com 暂时无法查询"),
+    (({"country": "加拿大"}, {"asn": "AS13335"}, (63, "C")), "纯净度：<b>63/100</b> · C 级"),
+    (({}, {}, None), "ipqry.com 暂时无法查询"),
 ])
 def test_ip_cmd_replies_with_report_or_unavailable_and_cleans_up(monkeypatch, response, expected):
     lookup = AsyncMock(return_value=response)

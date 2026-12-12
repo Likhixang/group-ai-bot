@@ -1,0 +1,2744 @@
+{
+  "report": {
+    "ok": true,
+    "ip": "8.8.8.8",
+    "asn": "AS15169",
+    "sources": {
+      "dbip": {
+        "status": "success",
+        "ip": "8.8.8.8",
+        "country": "US",
+        "region": "California",
+        "city": "Mountain View",
+        "usageType": null,
+        "flags": {
+          "proxy": null,
+          "tor": null,
+          "crawler": null,
+          "hosting": null,
+          "abuser": null
+        },
+        "ms": 1018
+      },
+      "greynoise": {
+        "status": "success",
+        "ip": "8.8.8.8",
+        "noise": false,
+        "riot": false,
+        "classification": "unknown",
+        "flags": {
+          "abuser": false
+        },
+        "ms": 1012
+      },
+      "proxycheck": {
+        "status": "success",
+        "ip": "8.8.8.8",
+        "country": "US",
+        "region": "California",
+        "city": "Mountain View",
+        "lat": 37.422,
+        "lon": -122.085,
+        "timezone": "America/Los_Angeles",
+        "asn": "AS15169",
+        "org": "Level 3",
+        "usageType": "business",
+        "risk": 100,
+        "devices": {
+          "address": 10,
+          "subnet": 2070
+        },
+        "flags": {
+          "proxy": false,
+          "vpn": false,
+          "tor": false,
+          "hosting": false,
+          "mobile": null,
+          "crawler": false,
+          "abuser": false,
+          "relay": null
+        },
+        "ms": 1757
+      },
+      "ipinfo": {
+        "status": "success",
+        "ip": "8.8.8.8",
+        "country": "US",
+        "region": "California",
+        "city": "Mountain View",
+        "lat": 37.4056,
+        "lon": -122.0775,
+        "timezone": "America/Los_Angeles",
+        "asn": "AS15169",
+        "org": "Google LLC",
+        "hostname": "dns.google",
+        "companyType": null,
+        "asnType": null,
+        "usageType": null,
+        "flags": {
+          "vpn": null,
+          "proxy": null,
+          "tor": null,
+          "relay": null,
+          "hosting": null,
+          "mobile": null,
+          "bogon": null
+        },
+        "ms": 1672
+      },
+      "ip2location": {
+        "status": "success",
+        "ip": "8.8.8.8",
+        "country": "US",
+        "region": "California",
+        "city": "Mountain View",
+        "lat": 37.38605,
+        "lon": -122.08385,
+        "timezone": "-08:00",
+        "org": "Google LLC",
+        "usageType": null,
+        "flags": {
+          "proxy": false,
+          "vpn": false,
+          "tor": null,
+          "hosting": null,
+          "mobile": null,
+          "crawler": null,
+          "abuser": null
+        },
+        "ms": 1707
+      },
+      "ipapiis": {
+        "status": "success",
+        "ip": "8.8.8.8",
+        "country": "US",
+        "region": "California",
+        "city": "Mountain View",
+        "lat": 37.38605,
+        "lon": -122.08385,
+        "timezone": "America/Los_Angeles",
+        "asn": "AS15169",
+        "org": "Google LLC",
+        "companyType": "hosting",
+        "asnType": "hosting",
+        "usageType": "hosting",
+        "risk": 0,
+        "flags": {
+          "vpn": false,
+          "proxy": false,
+          "tor": false,
+          "hosting": true,
+          "mobile": false,
+          "crawler": false,
+          "abuser": false,
+          "bogon": false
+        },
+        "ms": 1703
+      },
+      "abuseipdb": {
+        "status": "success",
+        "ip": "8.8.8.8",
+        "country": "US",
+        "org": "Google LLC",
+        "hostname": "dns.google",
+        "usageType": null,
+        "risk": 0,
+        "reports": 252,
+        "lastReported": "2026-12-11T17:28:50+00:00",
+        "flags": {
+          "tor": false,
+          "hosting": null,
+          "mobile": null,
+          "abuser": true
+        },
+        "ms": 1136
+      },
+      "scamalytics": {
+        "status": "success",
+        "ip": "8.8.8.8",
+        "risk": 0,
+        "flags": {
+          "vpn": false,
+          "tor": null,
+          "hosting": true,
+          "proxy": false,
+          "relay": false
+        },
+        "ms": 1761
+      },
+      "virustotal": {
+        "status": "success",
+        "ip": "8.8.8.8",
+        "country": "US",
+        "asn": "AS15169",
+        "org": "Google LLC",
+        "risk": 0,
+        "vtMalicious": 0,
+        "vtSuspicious": 0,
+        "flags": {
+          "abuser": false
+        },
+        "ms": 1259
+      },
+      "crowdsec": {
+        "status": "error",
+        "error": "Limit Exceeded",
+        "ms": 1502
+      },
+      "ipregistry": {
+        "status": "success",
+        "ip": "8.8.8.8",
+        "country": "US",
+        "region": "California",
+        "city": "Mountain View",
+        "lat": 37.40552,
+        "lon": -122.07746,
+        "timezone": "America/Los_Angeles",
+        "asn": "AS15169",
+        "org": "Google LLC",
+        "companyType": "isp",
+        "asnType": "hosting",
+        "usageType": "hosting",
+        "flags": {
+          "vpn": false,
+          "proxy": false,
+          "tor": false,
+          "relay": false,
+          "hosting": true,
+          "abuser": false,
+          "bogon": false
+        },
+        "ms": 1407
+      },
+      "ipdata": {
+        "status": "success",
+        "ip": "8.8.8.8",
+        "country": "US",
+        "lat": 39.7599983215332,
+        "lon": -98.5,
+        "asn": "AS15169",
+        "org": "Google LLC",
+        "asnType": "hosting",
+        "usageType": "hosting",
+        "flags": {
+          "tor": false,
+          "vpn": null,
+          "proxy": false,
+          "relay": false,
+          "hosting": true,
+          "abuser": false,
+          "bogon": false
+        },
+        "ms": 1266
+      },
+      "vpnapi": {
+        "status": "success",
+        "ip": "8.8.8.8",
+        "country": "US",
+        "lat": 37.751,
+        "lon": -97.822,
+        "timezone": "America/Chicago",
+        "asn": "AS15169",
+        "org": "Google LLC",
+        "flags": {
+          "vpn": false,
+          "proxy": false,
+          "tor": false,
+          "relay": false
+        },
+        "ms": 1322
+      },
+      "iphub": {
+        "status": "success",
+        "ip": "8.8.8.8",
+        "country": "US",
+        "asn": "AS15169",
+        "org": "GOOGLE",
+        "hostname": "8.8.8.8",
+        "usageType": "hosting",
+        "flags": {
+          "hosting": true,
+          "proxy": true
+        },
+        "ms": 1911
+      },
+      "ipapi": {
+        "status": "success",
+        "ip": "8.8.8.8",
+        "country": "United States",
+        "countryCode": "US",
+        "region": "Virginia",
+        "city": "Ashburn",
+        "timezone": "America/New_York",
+        "isp": "Google LLC",
+        "org": "Google Public DNS",
+        "asn": "AS15169",
+        "hostname": "dns.google",
+        "usageType": "hosting",
+        "flags": {
+          "hosting": true,
+          "mobile": false,
+          "proxy": true
+        },
+        "detail": "dns.google",
+        "ms": 543
+      },
+      "getipintel": {
+        "status": "error",
+        "error": "Your connecting IP has been banned from the system or you do not have permission to access a particular service. Did you exceed your query limits? Did you use an invalid email address? If you want more information, please use the contact information on the website",
+        "ms": 326
+      }
+    },
+    "intel": {
+      "shodan": {
+        "ok": true,
+        "status": 200,
+        "ms": 285,
+        "data": {
+          "cpes": [],
+          "hostnames": [
+            "dns.google",
+            "stg.c360.cepheid.com"
+          ],
+          "ip": "8.8.8.8",
+          "ports": [
+            53,
+            443
+          ],
+          "tags": [
+            "pqc"
+          ],
+          "vulns": []
+        }
+      },
+      "sfs": {
+        "ok": true,
+        "status": 200,
+        "ms": 528,
+        "data": {
+          "success": 1,
+          "ip": {
+            "value": "8.8.8.8",
+            "frequency": 0,
+            "appears": 0,
+            "asn": 15169,
+            "country": "us"
+          }
+        }
+      },
+      "otx": {
+        "ok": false,
+        "status": 429,
+        "ms": 423,
+        "data": null
+      },
+      "onionoo": {
+        "ok": true,
+        "status": 200,
+        "ms": 792,
+        "data": {
+          "version": "8.0",
+          "build_revision": "89598ea",
+          "relays_published": "2026-12-12 01:00:00",
+          "relays": [],
+          "bridges_published": "2026-12-12 00:55:48",
+          "bridges": []
+        }
+      },
+      "rdap": {
+        "ok": true,
+        "status": 200,
+        "ms": 1870,
+        "data": {
+          "arin_originas0_originautnums": [],
+          "cidr0_cidrs": [
+            {
+              "v4prefix": "8.8.8.0",
+              "length": 24
+            }
+          ],
+          "endAddress": "8.8.8.255",
+          "entities": [
+            {
+              "entities": [
+                {
+                  "events": [
+                    {
+                      "eventAction": "last changed",
+                      "eventDate": "2026-08-19T14:34:18-04:00"
+                    },
+                    {
+                      "eventAction": "registration",
+                      "eventDate": "2015-11-06T15:36:35-05:00"
+                    }
+                  ],
+                  "handle": "ABUSE5250-ARIN",
+                  "links": [
+                    {
+                      "href": "https://rdap.arin.net/registry/entity/ABUSE5250-ARIN",
+                      "rel": "self",
+                      "type": "application/rdap+json",
+                      "value": "https://rdap.arin.net/registry/ip/8.8.8.8"
+                    },
+                    {
+                      "href": "https://whois.arin.net/rest/poc/ABUSE5250-ARIN",
+                      "rel": "alternate",
+                      "type": "application/xml",
+                      "value": "https://rdap.arin.net/registry/ip/8.8.8.8"
+                    }
+                  ],
+                  "objectClassName": "entity",
+                  "port43": "whois.arin.net",
+                  "remarks": [
+                    {
+                      "description": [
+                        "Please note that the recommended way to file abuse complaints are located in the following links.",
+                        "",
+                        "To report abuse and illegal activity: https://www.google.com/contact/",
+                        "",
+                        "For legal requests: http://support.google.com/legal ",
+                        "",
+                        "Regards,",
+                        "The Google Team"
+                      ],
+                      "title": "Registration Comments"
+                    }
+                  ],
+                  "roles": [
+                    "abuse"
+                  ],
+                  "status": [
+                    "validated"
+                  ],
+                  "vcardArray": [
+                    "vcard",
+                    [
+                      [
+                        "version",
+                        {},
+                        "text",
+                        "4.0"
+                      ],
+                      [
+                        "adr",
+                        {
+                          "label": "1600 Amphitheatre Parkway\nMountain View\nCA\n94043\nUnited States"
+                        },
+                        "text",
+                        [
+                          "",
+                          "",
+                          "",
+                          "",
+                          "",
+                          "",
+                          ""
+                        ]
+                      ],
+                      [
+                        "fn",
+                        {},
+                        "text",
+                        "Abuse"
+                      ],
+                      [
+                        "org",
+                        {},
+                        "text",
+                        "Google Inc."
+                      ],
+                      [
+                        "kind",
+                        {},
+                        "text",
+                        "group"
+                      ],
+                      [
+                        "email",
+                        {},
+                        "text",
+                        "network-abuse@google.com"
+                      ],
+                      [
+                        "tel",
+                        {
+                          "type": [
+                            "work",
+                            "voice"
+                          ]
+                        },
+                        "text",
+                        "+1-650-253-0000"
+                      ]
+                    ]
+                  ]
+                },
+                {
+                  "events": [
+                    {
+                      "eventAction": "last changed",
+                      "eventDate": "2026-11-10T07:16:42-05:00"
+                    },
+                    {
+                      "eventAction": "registration",
+                      "eventDate": "2000-11-30T13:54:08-05:00"
+                    }
+                  ],
+                  "handle": "ZG39-ARIN",
+                  "links": [
+                    {
+                      "href": "https://rdap.arin.net/registry/entity/ZG39-ARIN",
+                      "rel": "self",
+                      "type": "application/rdap+json",
+                      "value": "https://rdap.arin.net/registry/ip/8.8.8.8"
+                    },
+                    {
+                      "href": "https://whois.arin.net/rest/poc/ZG39-ARIN",
+                      "rel": "alternate",
+                      "type": "application/xml",
+                      "value": "https://rdap.arin.net/registry/ip/8.8.8.8"
+                    }
+                  ],
+                  "objectClassName": "entity",
+                  "port43": "whois.arin.net",
+                  "roles": [
+                    "administrative",
+                    "technical"
+                  ],
+                  "status": [
+                    "validated"
+                  ],
+                  "vcardArray": [
+                    "vcard",
+                    [
+                      [
+                        "version",
+                        {},
+                        "text",
+                        "4.0"
+                      ],
+                      [
+                        "adr",
+                        {
+                          "label": "1600 Amphitheatre Parkway\nMountain View\nCA\n94043\nUnited States"
+                        },
+                        "text",
+                        [
+                          "",
+                          "",
+                          "",
+                          "",
+                          "",
+                          "",
+                          ""
+                        ]
+                      ],
+                      [
+                        "fn",
+                        {},
+                        "text",
+                        "Google LLC"
+                      ],
+                      [
+                        "org",
+                        {},
+                        "text",
+                        "Google LLC"
+                      ],
+                      [
+                        "kind",
+                        {},
+                        "text",
+                        "group"
+                      ],
+                      [
+                        "email",
+                        {},
+                        "text",
+                        "arin-contact@google.com"
+                      ],
+                      [
+                        "tel",
+                        {
+                          "type": [
+                            "work",
+                            "voice"
+                          ]
+                        },
+                        "text",
+                        "+1-650-253-0000"
+                      ]
+                    ]
+                  ]
+                }
+              ],
+              "events": [
+                {
+                  "eventAction": "last changed",
+                  "eventDate": "2019-10-31T15:45:45-04:00"
+                },
+                {
+                  "eventAction": "registration",
+                  "eventDate": "2000-03-30T00:00:00-05:00"
+                }
+              ],
+              "handle": "GOGL",
+              "links": [
+                {
+                  "href": "https://rdap.arin.net/registry/entity/GOGL",
+                  "rel": "self",
+                  "type": "application/rdap+json",
+                  "value": "https://rdap.arin.net/registry/ip/8.8.8.8"
+                },
+                {
+                  "href": "https://whois.arin.net/rest/org/GOGL",
+                  "rel": "alternate",
+                  "type": "application/xml",
+                  "value": "https://rdap.arin.net/registry/ip/8.8.8.8"
+                }
+              ],
+              "objectClassName": "entity",
+              "port43": "whois.arin.net",
+              "remarks": [
+                {
+                  "description": [
+                    "Please note that the recommended way to file abuse complaints are located in the following links. ",
+                    "",
+                    "To report abuse and illegal activity: https://www.google.com/contact/",
+                    "",
+                    "For legal requests: http://support.google.com/legal ",
+                    "",
+                    "Regards, ",
+                    "The Google Team"
+                  ],
+                  "title": "Registration Comments"
+                }
+              ],
+              "roles": [
+                "registrant"
+              ],
+              "vcardArray": [
+                "vcard",
+                [
+                  [
+                    "version",
+                    {},
+                    "text",
+                    "4.0"
+                  ],
+                  [
+                    "fn",
+                    {},
+                    "text",
+                    "Google LLC"
+                  ],
+                  [
+                    "adr",
+                    {
+                      "label": "1600 Amphitheatre Parkway\nMountain View\nCA\n94043\nUnited States"
+                    },
+                    "text",
+                    [
+                      "",
+                      "",
+                      "",
+                      "",
+                      "",
+                      "",
+                      ""
+                    ]
+                  ],
+                  [
+                    "kind",
+                    {},
+                    "text",
+                    "org"
+                  ]
+                ]
+              ]
+            }
+          ],
+          "events": [
+            {
+              "eventAction": "last changed",
+              "eventDate": "2023-12-28T17:24:56-05:00"
+            },
+            {
+              "eventAction": "registration",
+              "eventDate": "2023-12-28T17:24:33-05:00"
+            }
+          ],
+          "handle": "NET-8-8-8-0-2",
+          "ipVersion": "v4",
+          "links": [
+            {
+              "href": "https://rdap.arin.net/registry/ip/8.8.8.0",
+              "rel": "self",
+              "type": "application/rdap+json",
+              "value": "https://rdap.arin.net/registry/ip/8.8.8.8"
+            },
+            {
+              "href": "https://whois.arin.net/rest/net/NET-8-8-8-0-2",
+              "rel": "alternate",
+              "type": "application/xml",
+              "value": "https://rdap.arin.net/registry/ip/8.8.8.8"
+            }
+          ],
+          "name": "GOGL",
+          "notices": [
+            {
+              "description": [
+                "By using the ARIN RDAP/Whois service, you are agreeing to the RDAP/Whois Terms of Use"
+              ],
+              "links": [
+                {
+                  "href": "https://www.arin.net/resources/registry/whois/tou/",
+                  "rel": "terms-of-service",
+                  "type": "text/html",
+                  "value": "https://rdap.arin.net/registry/ip/8.8.8.8"
+                }
+              ],
+              "title": "Terms of Service"
+            },
+            {
+              "description": [
+                "If you see inaccuracies in the results, please visit: "
+              ],
+              "links": [
+                {
+                  "href": "https://www.arin.net/resources/registry/whois/inaccuracy_reporting/",
+                  "rel": "inaccuracy-report",
+                  "type": "text/html",
+                  "value": "https://rdap.arin.net/registry/ip/8.8.8.8"
+                }
+              ],
+              "title": "Whois Inaccuracy Reporting"
+            },
+            {
+              "description": [
+                "Copyright 1997-2026, American Registry for Internet Numbers, Ltd."
+              ],
+              "title": "Copyright Notice"
+            }
+          ],
+          "objectClassName": "ip network",
+          "parentHandle": "NET-8-0-0-0-0",
+          "port43": "whois.arin.net",
+          "rdapConformance": [
+            "nro_rdap_profile_0",
+            "rdap_level_0",
+            "cidr0",
+            "arin_originas0"
+          ],
+          "startAddress": "8.8.8.0",
+          "status": [
+            "active"
+          ],
+          "type": "DIRECT ALLOCATION"
+        },
+        "stale": true
+      },
+      "riperir": {
+        "ok": true,
+        "status": 200,
+        "ms": 1673,
+        "data": {
+          "messages": [
+            [
+              "info",
+              "Result is based on an encompassing, larger prefix: 8.8.8.0/24"
+            ]
+          ],
+          "see_also": [],
+          "version": "1.0",
+          "data_call_name": "rir-stats-country",
+          "data_call_status": "supported",
+          "cached": false,
+          "expiry": "2026-12-12T02:42:02.314472",
+          "query_id": "20261212023701-ef543ff5-22f3-423e-90b7-ed0921c6fee2",
+          "process_time": 721,
+          "server_id": "app183",
+          "build_version": "v0.12.8-2026.12.10",
+          "pipeline": "1566251",
+          "status": "ok",
+          "status_code": 200,
+          "time": "2026-12-12T02:37:02.317179",
+          "data": {
+            "located_resources": [
+              {
+                "resource": "8.8.8.0/24",
+                "location": "US"
+              }
+            ],
+            "result_time": "2026-12-10T00:00:00",
+            "parameters": {
+              "resource": "8.8.8.8",
+              "query_time": "2026-12-10T00:00:00",
+              "cache": null
+            },
+            "earliest_time": "2005-02-18T00:00:00",
+            "latest_time": "2026-12-10T00:00:00"
+          }
+        }
+      },
+      "ripeprefix": {
+        "ok": true,
+        "status": 200,
+        "ms": 2209,
+        "data": {
+          "messages": [
+            [
+              "warning",
+              "Given resource is not announced but result has been aligned to first-level less-specific (8.8.8.0/24)."
+            ]
+          ],
+          "see_also": [
+            {
+              "relation": "less-specific",
+              "resource": "8.0.0.0/9"
+            },
+            {
+              "relation": "less-specific",
+              "resource": "8.0.0.0/12"
+            }
+          ],
+          "version": "1.3",
+          "data_call_name": "prefix-overview",
+          "data_call_status": "supported",
+          "cached": false,
+          "query_id": "20261204082235-ad0ee285-e057-4cfc-9d26-03b43b0c0f5c",
+          "process_time": 92,
+          "server_id": "app190",
+          "build_version": "v0.12.5-2026.12.02",
+          "pipeline": "1551086",
+          "status": "ok",
+          "status_code": 200,
+          "time": "2026-12-04T08:22:35.471444",
+          "data": {
+            "is_less_specific": true,
+            "announced": true,
+            "asns": [
+              {
+                "asn": 15169,
+                "holder": "GOOGLE - Google LLC"
+              }
+            ],
+            "related_prefixes": [
+              "8.0.0.0/9",
+              "8.0.0.0/12"
+            ],
+            "resource": "8.8.8.0/24",
+            "type": "prefix",
+            "block": {
+              "resource": "8.0.0.0/8",
+              "desc": "Administered by ARIN",
+              "name": "IANA IPv4 Address Space Registry"
+            },
+            "actual_num_related": 2,
+            "query_time": "2026-12-04T00:00:00",
+            "num_filtered_out": 0
+          }
+        }
+      },
+      "ptr": {
+        "ok": true,
+        "status": 200,
+        "ms": 529,
+        "data": {
+          "Status": 0,
+          "TC": false,
+          "RD": true,
+          "RA": true,
+          "AD": false,
+          "CD": false,
+          "Question": [
+            {
+              "name": "8.8.8.8.in-addr.arpa",
+              "type": 12
+            }
+          ],
+          "Answer": [
+            {
+              "name": "8.8.8.8.in-addr.arpa",
+              "type": 12,
+              "TTL": 78999,
+              "data": "dns.google."
+            }
+          ]
+        }
+      }
+    },
+    "dnsbl": [
+      {
+        "name": "SpamCop",
+        "status": "clean",
+        "kind": "mail"
+      },
+      {
+        "name": "Barracuda",
+        "status": "clean",
+        "kind": "mail"
+      },
+      {
+        "name": "PSBL",
+        "status": "clean",
+        "kind": "mail"
+      },
+      {
+        "name": "Mailspike",
+        "status": "clean",
+        "kind": "mail"
+      },
+      {
+        "name": "UCEPROTECT L1",
+        "status": "clean",
+        "kind": "mail"
+      },
+      {
+        "name": "GBUdb Truncate",
+        "status": "clean",
+        "kind": "mail"
+      },
+      {
+        "name": "NordSpam",
+        "status": "clean",
+        "kind": "mail"
+      },
+      {
+        "name": "JustSpam",
+        "status": "clean",
+        "kind": "mail"
+      },
+      {
+        "name": "SpamEatingMonkey",
+        "status": "clean",
+        "kind": "mail"
+      },
+      {
+        "name": "SPFBL",
+        "status": "clean",
+        "kind": "mail"
+      },
+      {
+        "name": "0spam",
+        "status": "clean",
+        "kind": "mail"
+      },
+      {
+        "name": "InterServer",
+        "status": "clean",
+        "kind": "abuse"
+      },
+      {
+        "name": "blocklist.de",
+        "status": "clean",
+        "kind": "abuse"
+      },
+      {
+        "name": "S5H",
+        "status": "clean",
+        "kind": "abuse"
+      },
+      {
+        "name": "DroneBL",
+        "status": "clean",
+        "kind": "abuse"
+      },
+      {
+        "name": "dan.me.uk Tor",
+        "status": "clean",
+        "kind": "tor"
+      }
+    ],
+    "asnIntel": {
+      "peeringdb": {
+        "ok": true,
+        "status": 200,
+        "ms": 1818,
+        "data": {
+          "data": [
+            {
+              "id": 433,
+              "org_id": 574,
+              "name": "Google LLC",
+              "aka": "Google, YouTube (for Google Fiber see AS16591 record)",
+              "name_long": "",
+              "website": "https://about.google/intl/en/",
+              "social_media": [
+                {
+                  "service": "website",
+                  "identifier": "https://about.google/intl/en/"
+                }
+              ],
+              "asn": 15169,
+              "looking_glass": "",
+              "route_server": "",
+              "irr_as_set": "RADB::AS-GOOGLE",
+              "info_type": "Content",
+              "info_types": [
+                "Content"
+              ],
+              "info_prefixes4": 15000,
+              "info_prefixes6": 10000,
+              "info_traffic": "",
+              "info_ratio": "Mostly Outbound",
+              "info_scope": "Global",
+              "info_unicast": true,
+              "info_multicast": false,
+              "info_ipv6": true,
+              "info_never_via_route_servers": false,
+              "ix_count": 153,
+              "fac_count": 135,
+              "notes": "Peering Operational Issues: Contact noc@google.com 24x7\n\nPeering Requests: https://isp.google.com/iwantpeering\n\nThis link also has information about our traffic delivery and management practices.\n\nPlease note: not all Google content and services may be available at each PoP or Exchange.\n\nGoogle manages the following ASNs: AS15169, AS36040, AS43515, AS36561, AS19527, AS139070, AS396982\n\n\nNOC 24x7 Phone Contact:\n\nAMER: +1 650-417-9166\n\nAPAC: +65 6022-2955\n\nEMEA: +353 53-911-1812",
+              "netixlan_updated": "2026-11-27T00:21:13Z",
+              "netfac_updated": "2026-09-15T22:55:08Z",
+              "poc_updated": "2026-11-09T21:59:21Z",
+              "policy_url": "https://peering.google.com/#/options/peering",
+              "policy_general": "Selective",
+              "policy_locations": "Preferred",
+              "policy_ratio": false,
+              "policy_contracts": "Not Required",
+              "allow_ixp_update": false,
+              "ixp_update_exclude": [],
+              "status_dashboard": "",
+              "rir_status": "ok",
+              "rir_status_updated": "2024-06-26T04:47:55Z",
+              "logo": null,
+              "meta": {},
+              "created": "2005-02-06T06:41:04Z",
+              "updated": "2026-11-16T19:04:42Z",
+              "status": "ok"
+            }
+          ],
+          "meta": {}
+        }
+      },
+      "routingStatus": {
+        "ok": false,
+        "status": 0,
+        "ms": 8000,
+        "data": null
+      },
+      "autnum": {
+        "ok": true,
+        "status": 200,
+        "ms": 2773,
+        "data": {
+          "endAutnum": 15169,
+          "entities": [
+            {
+              "entities": [
+                {
+                  "events": [
+                    {
+                      "eventAction": "last changed",
+                      "eventDate": "2026-08-19T14:34:18-04:00"
+                    },
+                    {
+                      "eventAction": "registration",
+                      "eventDate": "2015-11-06T15:36:35-05:00"
+                    }
+                  ],
+                  "handle": "ABUSE5250-ARIN",
+                  "links": [
+                    {
+                      "href": "https://rdap.arin.net/registry/entity/ABUSE5250-ARIN",
+                      "rel": "self",
+                      "type": "application/rdap+json",
+                      "value": "https://rdap.arin.net/registry/autnum/15169"
+                    },
+                    {
+                      "href": "https://whois.arin.net/rest/poc/ABUSE5250-ARIN",
+                      "rel": "alternate",
+                      "type": "application/xml",
+                      "value": "https://rdap.arin.net/registry/autnum/15169"
+                    }
+                  ],
+                  "objectClassName": "entity",
+                  "port43": "whois.arin.net",
+                  "remarks": [
+                    {
+                      "description": [
+                        "Please note that the recommended way to file abuse complaints are located in the following links.",
+                        "",
+                        "To report abuse and illegal activity: https://www.google.com/contact/",
+                        "",
+                        "For legal requests: http://support.google.com/legal ",
+                        "",
+                        "Regards,",
+                        "The Google Team"
+                      ],
+                      "title": "Registration Comments"
+                    }
+                  ],
+                  "roles": [
+                    "abuse"
+                  ],
+                  "status": [
+                    "validated"
+                  ],
+                  "vcardArray": [
+                    "vcard",
+                    [
+                      [
+                        "version",
+                        {},
+                        "text",
+                        "4.0"
+                      ],
+                      [
+                        "adr",
+                        {
+                          "label": "1600 Amphitheatre Parkway\nMountain View\nCA\n94043\nUnited States"
+                        },
+                        "text",
+                        [
+                          "",
+                          "",
+                          "",
+                          "",
+                          "",
+                          "",
+                          ""
+                        ]
+                      ],
+                      [
+                        "fn",
+                        {},
+                        "text",
+                        "Abuse"
+                      ],
+                      [
+                        "org",
+                        {},
+                        "text",
+                        "Google Inc."
+                      ],
+                      [
+                        "kind",
+                        {},
+                        "text",
+                        "group"
+                      ],
+                      [
+                        "email",
+                        {},
+                        "text",
+                        "network-abuse@google.com"
+                      ],
+                      [
+                        "tel",
+                        {
+                          "type": [
+                            "work",
+                            "voice"
+                          ]
+                        },
+                        "text",
+                        "+1-650-253-0000"
+                      ]
+                    ]
+                  ]
+                },
+                {
+                  "events": [
+                    {
+                      "eventAction": "last changed",
+                      "eventDate": "2026-11-10T07:16:42-05:00"
+                    },
+                    {
+                      "eventAction": "registration",
+                      "eventDate": "2000-11-30T13:54:08-05:00"
+                    }
+                  ],
+                  "handle": "ZG39-ARIN",
+                  "links": [
+                    {
+                      "href": "https://rdap.arin.net/registry/entity/ZG39-ARIN",
+                      "rel": "self",
+                      "type": "application/rdap+json",
+                      "value": "https://rdap.arin.net/registry/autnum/15169"
+                    },
+                    {
+                      "href": "https://whois.arin.net/rest/poc/ZG39-ARIN",
+                      "rel": "alternate",
+                      "type": "application/xml",
+                      "value": "https://rdap.arin.net/registry/autnum/15169"
+                    }
+                  ],
+                  "objectClassName": "entity",
+                  "port43": "whois.arin.net",
+                  "roles": [
+                    "administrative",
+                    "technical"
+                  ],
+                  "status": [
+                    "validated"
+                  ],
+                  "vcardArray": [
+                    "vcard",
+                    [
+                      [
+                        "version",
+                        {},
+                        "text",
+                        "4.0"
+                      ],
+                      [
+                        "adr",
+                        {
+                          "label": "1600 Amphitheatre Parkway\nMountain View\nCA\n94043\nUnited States"
+                        },
+                        "text",
+                        [
+                          "",
+                          "",
+                          "",
+                          "",
+                          "",
+                          "",
+                          ""
+                        ]
+                      ],
+                      [
+                        "fn",
+                        {},
+                        "text",
+                        "Google LLC"
+                      ],
+                      [
+                        "org",
+                        {},
+                        "text",
+                        "Google LLC"
+                      ],
+                      [
+                        "kind",
+                        {},
+                        "text",
+                        "group"
+                      ],
+                      [
+                        "email",
+                        {},
+                        "text",
+                        "arin-contact@google.com"
+                      ],
+                      [
+                        "tel",
+                        {
+                          "type": [
+                            "work",
+                            "voice"
+                          ]
+                        },
+                        "text",
+                        "+1-650-253-0000"
+                      ]
+                    ]
+                  ]
+                }
+              ],
+              "events": [
+                {
+                  "eventAction": "last changed",
+                  "eventDate": "2019-10-31T15:45:45-04:00"
+                },
+                {
+                  "eventAction": "registration",
+                  "eventDate": "2000-03-30T00:00:00-05:00"
+                }
+              ],
+              "handle": "GOGL",
+              "links": [
+                {
+                  "href": "https://rdap.arin.net/registry/entity/GOGL",
+                  "rel": "self",
+                  "type": "application/rdap+json",
+                  "value": "https://rdap.arin.net/registry/autnum/15169"
+                },
+                {
+                  "href": "https://whois.arin.net/rest/org/GOGL",
+                  "rel": "alternate",
+                  "type": "application/xml",
+                  "value": "https://rdap.arin.net/registry/autnum/15169"
+                }
+              ],
+              "objectClassName": "entity",
+              "port43": "whois.arin.net",
+              "remarks": [
+                {
+                  "description": [
+                    "Please note that the recommended way to file abuse complaints are located in the following links. ",
+                    "",
+                    "To report abuse and illegal activity: https://www.google.com/contact/",
+                    "",
+                    "For legal requests: http://support.google.com/legal ",
+                    "",
+                    "Regards, ",
+                    "The Google Team"
+                  ],
+                  "title": "Registration Comments"
+                }
+              ],
+              "roles": [
+                "registrant"
+              ],
+              "vcardArray": [
+                "vcard",
+                [
+                  [
+                    "version",
+                    {},
+                    "text",
+                    "4.0"
+                  ],
+                  [
+                    "fn",
+                    {},
+                    "text",
+                    "Google LLC"
+                  ],
+                  [
+                    "adr",
+                    {
+                      "label": "1600 Amphitheatre Parkway\nMountain View\nCA\n94043\nUnited States"
+                    },
+                    "text",
+                    [
+                      "",
+                      "",
+                      "",
+                      "",
+                      "",
+                      "",
+                      ""
+                    ]
+                  ],
+                  [
+                    "kind",
+                    {},
+                    "text",
+                    "org"
+                  ]
+                ]
+              ]
+            },
+            {
+              "events": [
+                {
+                  "eventAction": "last changed",
+                  "eventDate": "2026-11-10T07:16:42-05:00"
+                },
+                {
+                  "eventAction": "registration",
+                  "eventDate": "2000-11-30T13:54:08-05:00"
+                }
+              ],
+              "handle": "ZG39-ARIN",
+              "links": [
+                {
+                  "href": "https://rdap.arin.net/registry/entity/ZG39-ARIN",
+                  "rel": "self",
+                  "type": "application/rdap+json",
+                  "value": "https://rdap.arin.net/registry/autnum/15169"
+                },
+                {
+                  "href": "https://whois.arin.net/rest/poc/ZG39-ARIN",
+                  "rel": "alternate",
+                  "type": "application/xml",
+                  "value": "https://rdap.arin.net/registry/autnum/15169"
+                }
+              ],
+              "objectClassName": "entity",
+              "port43": "whois.arin.net",
+              "roles": [
+                "technical"
+              ],
+              "status": [
+                "validated"
+              ],
+              "vcardArray": [
+                "vcard",
+                [
+                  [
+                    "version",
+                    {},
+                    "text",
+                    "4.0"
+                  ],
+                  [
+                    "adr",
+                    {
+                      "label": "1600 Amphitheatre Parkway\nMountain View\nCA\n94043\nUnited States"
+                    },
+                    "text",
+                    [
+                      "",
+                      "",
+                      "",
+                      "",
+                      "",
+                      "",
+                      ""
+                    ]
+                  ],
+                  [
+                    "fn",
+                    {},
+                    "text",
+                    "Google LLC"
+                  ],
+                  [
+                    "org",
+                    {},
+                    "text",
+                    "Google LLC"
+                  ],
+                  [
+                    "kind",
+                    {},
+                    "text",
+                    "group"
+                  ],
+                  [
+                    "email",
+                    {},
+                    "text",
+                    "arin-contact@google.com"
+                  ],
+                  [
+                    "tel",
+                    {
+                      "type": [
+                        "work",
+                        "voice"
+                      ]
+                    },
+                    "text",
+                    "+1-650-253-0000"
+                  ]
+                ]
+              ]
+            }
+          ],
+          "events": [
+            {
+              "eventAction": "last changed",
+              "eventDate": "2012-02-24T09:44:34-05:00"
+            },
+            {
+              "eventAction": "registration",
+              "eventDate": "2000-03-30T00:00:00-05:00"
+            }
+          ],
+          "handle": "AS15169",
+          "links": [
+            {
+              "href": "https://rdap.arin.net/registry/autnum/15169",
+              "rel": "self",
+              "type": "application/rdap+json",
+              "value": "https://rdap.arin.net/registry/autnum/15169"
+            },
+            {
+              "href": "https://whois.arin.net/rest/asn/AS15169",
+              "rel": "alternate",
+              "type": "application/xml",
+              "value": "https://rdap.arin.net/registry/autnum/15169"
+            }
+          ],
+          "name": "GOOGLE",
+          "notices": [
+            {
+              "description": [
+                "By using the ARIN RDAP/Whois service, you are agreeing to the RDAP/Whois Terms of Use"
+              ],
+              "links": [
+                {
+                  "href": "https://www.arin.net/resources/registry/whois/tou/",
+                  "rel": "terms-of-service",
+                  "type": "text/html",
+                  "value": "https://rdap.arin.net/registry/autnum/15169"
+                }
+              ],
+              "title": "Terms of Service"
+            },
+            {
+              "description": [
+                "If you see inaccuracies in the results, please visit: "
+              ],
+              "links": [
+                {
+                  "href": "https://www.arin.net/resources/registry/whois/inaccuracy_reporting/",
+                  "rel": "inaccuracy-report",
+                  "type": "text/html",
+                  "value": "https://rdap.arin.net/registry/autnum/15169"
+                }
+              ],
+              "title": "Whois Inaccuracy Reporting"
+            },
+            {
+              "description": [
+                "Copyright 1997-2026, American Registry for Internet Numbers, Ltd."
+              ],
+              "title": "Copyright Notice"
+            }
+          ],
+          "objectClassName": "autnum",
+          "port43": "whois.arin.net",
+          "rdapConformance": [
+            "nro_rdap_profile_0",
+            "rdap_level_0",
+            "nro_rdap_profile_asn_flat_0"
+          ],
+          "startAutnum": 15169,
+          "status": [
+            "active"
+          ]
+        }
+      },
+      "rpki": {
+        "ok": true,
+        "status": 200,
+        "ms": 1564,
+        "data": {
+          "messages": [],
+          "see_also": [],
+          "version": "0.3",
+          "data_call_name": "rpki-validation",
+          "data_call_status": "supported",
+          "cached": true,
+          "expiry": "2026-12-08T02:49:51.925597",
+          "query_id": "20261208024920-68d135ba-0ed5-4b26-a295-90f13caa5d97",
+          "process_time": 5,
+          "server_id": "app176",
+          "build_version": "v0.12.6-2026.12.04",
+          "pipeline": "1555568",
+          "status": "ok",
+          "status_code": 200,
+          "time": "2026-12-08T02:49:20.517332",
+          "data": {
+            "resource": "15169",
+            "prefix": "8.8.8.0/24",
+            "validating_roas": [
+              {
+                "origin": "15169",
+                "prefix": "8.8.8.0/24",
+                "validity": "valid",
+                "max_length": 24
+              }
+            ],
+            "status": "valid",
+            "validator": "routinator"
+          }
+        }
+      }
+    },
+    "crowd": {
+      "ipquery": {
+        "ok": true,
+        "status": 200,
+        "ms": 197,
+        "data": {
+          "ip": "8.8.8.8",
+          "isp": {
+            "asn": "AS15169",
+            "org": "Google LLC",
+            "isp": "Google LLC"
+          },
+          "location": {
+            "country": "United States",
+            "country_code": "US",
+            "city": "Mountain View",
+            "state": "California",
+            "zipcode": "",
+            "latitude": 37.419851599813335,
+            "longitude": -122.08633799087185,
+            "timezone": "America/Los_Angeles",
+            "localtime": "2026-11-26T21:25:30"
+          },
+          "risk": {
+            "is_mobile": false,
+            "is_vpn": false,
+            "is_tor": false,
+            "is_proxy": false,
+            "is_datacenter": true,
+            "risk_score": 0
+          }
+        },
+        "updatedAt": "2026-12-01T03:47:43.801Z"
+      },
+      "iplocate": {
+        "ok": true,
+        "status": 200,
+        "ms": 848,
+        "data": {
+          "ip": "8.8.8.8",
+          "country": "United States",
+          "country_code": "US",
+          "is_eu": false,
+          "city": "Mountain View",
+          "continent": "North America",
+          "latitude": 37.38605,
+          "longitude": -122.08385,
+          "time_zone": "America/Los_Angeles",
+          "postal_code": "94035",
+          "subdivision": "California",
+          "currency_code": "USD",
+          "calling_code": "1",
+          "is_anycast": true,
+          "is_satellite": false,
+          "asn": {
+            "asn": "AS15169",
+            "route": "8.8.8.0/24",
+            "netname": "GOOGLE",
+            "name": "Google LLC",
+            "country_code": "US",
+            "domain": "google.com",
+            "type": "hosting",
+            "rir": "ARIN"
+          },
+          "privacy": {
+            "is_abuser": false,
+            "is_anonymous": false,
+            "is_bogon": false,
+            "is_hosting": true,
+            "is_icloud_relay": false,
+            "is_proxy": false,
+            "is_tor": false,
+            "is_vpn": false
+          },
+          "hosting": {
+            "provider": "Google Cloud",
+            "domain": "cloud.google.com",
+            "network": "8.8.8.0/24"
+          },
+          "company": {
+            "name": "Google LLC",
+            "domain": "google.com",
+            "country_code": "US",
+            "type": "hosting"
+          },
+          "abuse": {
+            "address": "1600 Amphitheatre Parkway, Mountain View, CA, 94043, US",
+            "country_code": "US",
+            "email": "network-abuse@google.com",
+            "name": "Google LLC",
+            "network": "8.8.8.0 - 8.8.8.255",
+            "phone": "+1-650-253-0000"
+          }
+        },
+        "updatedAt": "2026-12-01T03:47:43.801Z"
+      },
+      "freeipapi": {
+        "ok": true,
+        "status": 200,
+        "ms": 295,
+        "updatedAt": "2026-12-08T06:25:05.627Z",
+        "data": {
+          "ipVersion": 4,
+          "ipAddress": "8.8.8.8",
+          "latitude": 37.422,
+          "longitude": -122.085,
+          "countryName": "United States",
+          "countryCode": "US",
+          "capital": "Washington D.C.",
+          "phoneCodes": [
+            1
+          ],
+          "timeZones": [
+            "America/Adak",
+            "America/Anchorage",
+            "America/Boise",
+            "America/Chicago",
+            "America/Denver",
+            "America/Detroit",
+            "America/Indiana/Indianapolis",
+            "America/Indiana/Knox",
+            "America/Indiana/Marengo",
+            "America/Indiana/Petersburg",
+            "America/Indiana/Tell_City",
+            "America/Indiana/Vevay",
+            "America/Indiana/Vincennes",
+            "America/Indiana/Winamac",
+            "America/Juneau",
+            "America/Kentucky/Louisville",
+            "America/Kentucky/Monticello",
+            "America/Los_Angeles",
+            "America/Menominee",
+            "America/Metlakatla",
+            "America/New_York",
+            "America/Nome",
+            "America/North_Dakota/Beulah",
+            "America/North_Dakota/Center",
+            "America/North_Dakota/New_Salem",
+            "America/Phoenix",
+            "America/Sitka",
+            "America/Yakutat",
+            "Pacific/Honolulu"
+          ],
+          "zipCode": "94043",
+          "cityName": "Mountain View",
+          "regionName": "California",
+          "regionCode": "CA",
+          "continent": "Americas",
+          "continentCode": "AM",
+          "currencies": [
+            "USD",
+            "USN",
+            "USS"
+          ],
+          "languages": [
+            "en"
+          ],
+          "asn": "15169",
+          "asnOrganization": "Google LLC",
+          "isProxy": false
+        }
+      },
+      "geoiplookup": {
+        "ok": true,
+        "status": 200,
+        "ms": 207,
+        "data": {
+          "ip": "8.8.8.8",
+          "isp": "Google LLC",
+          "org": "Level 3",
+          "hostname": "",
+          "latitude": 37.422,
+          "longitude": -122.085,
+          "postal_code": "",
+          "city": "Mountain View",
+          "country_code": "US",
+          "country_name": "United States",
+          "continent_code": "NA",
+          "continent_name": "North America",
+          "region": "California",
+          "district": "",
+          "timezone_name": "America/Los_Angeles",
+          "connection_type": "Corporate",
+          "asn_number": 15169,
+          "asn_org": "Google LLC",
+          "asn": "AS15169 - Google LLC",
+          "currency_code": "USD",
+          "currency_name": "United States Dollar",
+          "language_code": "en",
+          "language_name": "English",
+          "success": true,
+          "premium": false
+        },
+        "updatedAt": "2026-12-01T03:47:43.801Z"
+      },
+      "ipapico": {
+        "ok": true,
+        "status": 200,
+        "ms": 417,
+        "data": {
+          "ip": "8.8.8.8",
+          "network": "8.8.8.0/24",
+          "version": "IPv4",
+          "city": "Mountain View",
+          "region": "California",
+          "region_code": "CA",
+          "country": "US",
+          "country_name": "United States",
+          "country_code": "US",
+          "country_code_iso3": "USA",
+          "country_capital": "Washington",
+          "country_tld": ".us",
+          "continent_code": "NA",
+          "in_eu": false,
+          "postal": "94043",
+          "latitude": 37.42301,
+          "longitude": -122.083352,
+          "timezone": "America/Los_Angeles",
+          "utc_offset": "-0800",
+          "country_calling_code": "+1",
+          "currency": "USD",
+          "currency_name": "Dollar",
+          "languages": "en-US,es-US,haw,fr",
+          "country_area": 9629091,
+          "country_population": 327167434,
+          "asn": "AS15169",
+          "org": "Google LLC"
+        },
+        "updatedAt": "2026-12-01T03:47:43.801Z"
+      },
+      "iplocation": {
+        "ok": true,
+        "status": 200,
+        "ms": 248,
+        "data": {
+          "ip": "8.8.8.8",
+          "ip_number": "134744072",
+          "ip_version": 4,
+          "country_name": "United States of America",
+          "country_code2": "US",
+          "isp": "Google LLC",
+          "response_code": "200",
+          "response_message": "OK"
+        },
+        "updatedAt": "2026-12-01T03:47:43.801Z"
+      },
+      "maxmind": {
+        "ok": true,
+        "status": 200,
+        "ms": 693,
+        "updatedAt": "2026-12-12T02:50:09.528Z",
+        "data": {
+          "messages": [],
+          "see_also": [],
+          "version": "1.0",
+          "data_call_name": "maxmind-geo-lite",
+          "data_call_status": "supported",
+          "cached": true,
+          "expiry": "2026-12-12T02:51:02.020032",
+          "query_id": "20261212024958-454a1b9a-fb55-4cb4-b0ba-50bddda63e30",
+          "process_time": 22,
+          "server_id": "app165",
+          "build_version": "v0.12.8-2026.12.10",
+          "pipeline": "1566251",
+          "status": "ok",
+          "status_code": 200,
+          "time": "2026-12-12T02:49:58.027659",
+          "data": {
+            "located_resources": [
+              {
+                "resource": "8.8.8.8/32",
+                "locations": [
+                  {
+                    "country": "US",
+                    "city": "",
+                    "resources": [
+                      "8.8.8.0/23"
+                    ],
+                    "latitude": 37.751,
+                    "longitude": -97.822,
+                    "covered_percentage": 100
+                  }
+                ],
+                "unknown_percentage": 0
+              }
+            ],
+            "unknown_percentage": {
+              "v4": 0
+            },
+            "result_time": "2026-12-08T21:45:18",
+            "latest_time": "2026-12-08T21:45:18",
+            "earliest_time": "2026-12-08T21:45:18",
+            "parameters": {
+              "resource": "8.8.8.8/32",
+              "resolution": null,
+              "cache": null
+            }
+          }
+        }
+      },
+      "netatlas": {
+        "ok": true,
+        "status": 200,
+        "ms": 296,
+        "data": {
+          "ip": "8.8.8.8",
+          "country_code": "US",
+          "country": "United States of America",
+          "country_flag": "🇺🇸",
+          "continent": "North America",
+          "as_number": "15169",
+          "as_description": "GOOGLE - Google LLC",
+          "cidr": "8.8.8.0/24",
+          "location": {
+            "country_code": "US",
+            "country": "United States of America",
+            "region": "California",
+            "city": "Mountain View",
+            "latitude": 37.4225,
+            "longitude": -122.085,
+            "accuracy_km": 100,
+            "source": "baseline",
+            "confidence": "medium"
+          },
+          "error": null,
+          "version": "0.28.6"
+        },
+        "updatedAt": "2026-12-01T03:47:43.801Z"
+      },
+      "netcoffee": {
+        "ok": true,
+        "status": 200,
+        "ms": 126,
+        "data": {
+          "ip": "8.8.8.8",
+          "cidr": "8.8.8.0/24",
+          "is_bogon": false,
+          "is_datacenter": true,
+          "isResidential": false,
+          "is_vpn": false,
+          "is_proxy": false,
+          "is_tor": false,
+          "is_crawler": false,
+          "is_abuser": false,
+          "is_mobile": false,
+          "company_type": "hosting",
+          "company_name": "Google LLC",
+          "abuser_score": "",
+          "datacenter_name": "",
+          "asn": 15169,
+          "asOrganization": "Google LLC",
+          "country": "United States",
+          "countryCode": "us",
+          "region": "",
+          "city": "",
+          "src": "g1",
+          "trust_score": 63,
+          "rdns": "dns.google",
+          "range": {
+            "first": "8.8.8.0",
+            "last": "8.8.8.255",
+            "count": 256,
+            "prefix": 24
+          },
+          "asn_tbps": "100+Tbps",
+          "asn_ipv4_count": 4078592,
+          "asn_kind": "hosting",
+          "asn_allocated": "2000-03-30",
+          "reddit_blocked": false,
+          "ai_verdict": {
+            "label": "公共 DNS 任播",
+            "confidence": 100,
+            "reasoning": "已识别为 Google Public DNS：全球任播部署，地理/威胁数据无法归因到单一节点，已屏蔽误导性标签。"
+          },
+          "geo_sources": [
+            {
+              "src": "g1",
+              "country": "United States",
+              "country_code": "us",
+              "region": "",
+              "city": "",
+              "lat": null,
+              "lon": null
+            },
+            {
+              "src": "g2",
+              "country": "United States",
+              "country_code": "us",
+              "region": "",
+              "city": "",
+              "lat": 37.751,
+              "lon": -97.822,
+              "accuracy_km": 1000
+            },
+            {
+              "src": "g3",
+              "country": "United States",
+              "country_code": "us",
+              "region": "California",
+              "city": "Mountain View",
+              "lat": 37.422,
+              "lon": -122.085
+            },
+            {
+              "src": "g7",
+              "country": "United States",
+              "country_code": "us",
+              "region": "Virginia",
+              "city": "Ashburn",
+              "lat": 39.03,
+              "lon": -77.5
+            }
+          ],
+          "intelligence": {
+            "threats": [],
+            "abuser_level": "safe",
+            "abuser_score_raw": "",
+            "rep_threat": null
+          },
+          "vpn_trace": null,
+          "related_domains": [
+            {
+              "domain": "dns.google",
+              "via": "reverse DNS"
+            },
+            {
+              "domain": "nginx.dev.funpresp.com.br",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "nginx.hmg.funpresp.com.br",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "wangzihua.com",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "sei.qa.funpresp.com.br",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "ceph-app.dev.funpresp.com.br",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "ceph-app.hmg.funpresp.com.br",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "rf.holdings",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "xg1561249da9.dlszywz.com",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "elitelearning.com.au",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "43bb8d98bcbee5dc326ae5f45f18b152.dlszywz.com",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "4577f6ebf.dlszywz.com",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "f98ebfc483fedb258d96545b659b5d2f.dlszywz.com",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "noataylor.com",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "spotbusiness.ma",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "plimx.com.br",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "657919a7889724431d0202e908099b84.dlszywz.com",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "c61042a65f41a070d5a1eae54d3e012d.dlszywz.com",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "sins.zone",
+              "via": "rapiddns reverse-IP"
+            }
+          ],
+          "location_history": [],
+          "asname": "GOOGLE",
+          "is_public_service": true,
+          "public_service": {
+            "service": "Google Public DNS",
+            "operator": "Google",
+            "service_type": "anycast_dns",
+            "note": "全球任播部署",
+            "ip": "8.8.8.8"
+          },
+          "asn_history": [],
+          "company_history": [],
+          "dc_neighbors": [],
+          "registered_country_code": "us",
+          "registered_country": "United States",
+          "isp": "Google"
+        },
+        "updatedAt": "2026-12-01T03:47:43.801Z"
+      },
+      "ipwho": {
+        "ok": true,
+        "status": 200,
+        "ms": 258,
+        "data": {
+          "ip": "8.8.8.8",
+          "success": true,
+          "type": "IPv4",
+          "continent": "North America",
+          "continent_code": "NA",
+          "country": "United States",
+          "country_code": "US",
+          "region": "California",
+          "region_code": "CA",
+          "city": "San Jose",
+          "latitude": 37.3393939,
+          "longitude": -121.8949553,
+          "is_eu": false,
+          "postal": "95025",
+          "calling_code": "1",
+          "capital": "Washington D.C.",
+          "borders": "CA,MX",
+          "flag": {
+            "img": "https://cdn.ipwhois.io/flags/us.svg",
+            "emoji": "🇺🇸",
+            "emoji_unicode": "U+1F1FA U+1F1F8"
+          },
+          "connection": {
+            "asn": 15169,
+            "org": "Google LLC",
+            "isp": "Google LLC",
+            "domain": "google.com"
+          },
+          "timezone": {
+            "id": "America/Los_Angeles",
+            "abbr": "PST",
+            "is_dst": false,
+            "offset": -28800,
+            "utc": "-08:00"
+          },
+          "readme": "https://ipwhois.io/docs"
+        },
+        "updatedAt": "2026-12-01T03:47:43.801Z"
+      },
+      "ipsb": {
+        "ok": true,
+        "status": 200,
+        "ms": 155,
+        "data": {
+          "region": "California",
+          "organization": "Google",
+          "isp": "Google",
+          "city": "Mountain View",
+          "asn_organization": "Google LLC",
+          "asn": 15169,
+          "latitude": 37.751,
+          "ip": "8.8.8.8",
+          "continent_code": "NA",
+          "offset": -21600,
+          "country": "United States",
+          "timezone": "America/Chicago",
+          "country_code": "US",
+          "longitude": -97.822
+        },
+        "updatedAt": "2026-12-01T03:47:43.801Z"
+      },
+      "ipleak": {
+        "ok": true,
+        "status": 200,
+        "ms": 774,
+        "updatedAt": "2026-12-12T02:50:09.528Z",
+        "data": {
+          "as_number": 15169,
+          "isp_name": "Google LLC",
+          "as_network": "8.8.8.0/24",
+          "country_code": "US",
+          "country_name": "United States",
+          "country_eu": false,
+          "registered_country_code": "US",
+          "registered_country_name": "United States",
+          "region_code": null,
+          "region_name": null,
+          "continent_code": "NA",
+          "continent_name": "North America",
+          "city_name": null,
+          "postal_code": null,
+          "postal_confidence": null,
+          "latitude": 37.751,
+          "longitude": -97.822,
+          "accuracy_radius": 1000,
+          "time_zone": "America/Chicago",
+          "metro_code": null,
+          "level": "min",
+          "cache": 1797043798,
+          "ip": "8.8.8.8",
+          "query_text": "8.8.8.8",
+          "query_type": "ip",
+          "query_date": 1797043798
+        }
+      },
+      "geojs": {
+        "ok": true,
+        "status": 200,
+        "ms": 212,
+        "data": {
+          "accuracy": 1000,
+          "area_code": "0",
+          "asn": 15169,
+          "continent_code": "NA",
+          "country": "United States",
+          "country_code": "US",
+          "country_code3": "USA",
+          "ip": "8.8.8.8",
+          "latitude": "37.751",
+          "longitude": "-97.822",
+          "organization": "AS15169 Google LLC",
+          "organization_name": "Google LLC",
+          "timezone": "America/Chicago"
+        },
+        "updatedAt": "2026-12-01T03:47:43.801Z"
+      },
+      "ipguide": {
+        "ok": true,
+        "status": 200,
+        "ms": 430,
+        "data": {
+          "ip": "8.8.8.8",
+          "network": {
+            "cidr": "8.8.8.0/24",
+            "hosts": {
+              "start": "8.8.8.1",
+              "end": "8.8.8.254"
+            },
+            "autonomous_system": {
+              "asn": 15169,
+              "name": "GOOGLE - Google LLC",
+              "organization": "Google LLC",
+              "country": "US",
+              "rir": "ARIN"
+            }
+          },
+          "location": {
+            "city": null,
+            "country": "United States",
+            "timezone": "America/Chicago",
+            "latitude": 37.751,
+            "longitude": -97.822
+          }
+        },
+        "updatedAt": "2026-12-01T03:47:43.801Z"
+      },
+      "blackbox": {
+        "ok": true,
+        "status": 200,
+        "ms": 1045,
+        "updatedAt": "2026-12-10T12:35:53.656Z",
+        "data": {
+          "ip": "8.8.8.8",
+          "error": null,
+          "asn": {
+            "name": "Google LLC",
+            "number": 15169,
+            "network": "8.8.8.0",
+            "cidr": 24
+          },
+          "classification": "hosting",
+          "confidence": 1,
+          "categories": {
+            "bogon": 0,
+            "tor": 0,
+            "vpn": 0,
+            "privacy_relay": 0,
+            "hosting": 1,
+            "mobile": 0,
+            "residential": 0,
+            "business": 0,
+            "unknown": 0
+          },
+          "signals": {
+            "bogon": false,
+            "cloud": true,
+            "hosting": true,
+            "proxy": false,
+            "spamhaus": false,
+            "tor": false,
+            "vpnasn": false,
+            "goodvpn": false,
+            "warp": false,
+            "mobileasn": false,
+            "residentialasn": false,
+            "businessasn": false,
+            "sfs_listed": false,
+            "sfs_heavy_listed": false,
+            "sfs_toxic": false,
+            "ic3_listed": false,
+            "rpki_invalid": false,
+            "moas": false,
+            "ix_lan": false
+          },
+          "ix": null,
+          "evidence": [
+            "hosting_asn",
+            "cloud_cidr"
+          ],
+          "suspicious": false,
+          "rdns": {
+            "hostname": "dns.google",
+            "category": null,
+            "match": null,
+            "apex": "dns.google",
+            "ispApex": false,
+            "autoGeneratedPtr": false,
+            "vpnProvider": null,
+            "vpnSuffix": null,
+            "hasMX": false,
+            "hasSPF": false,
+            "mxMatch": false,
+            "spfAuthorizes": false,
+            "fcrdns": null
+          },
+          "version": "1.36.2"
+        }
+      }
+    },
+    "seen": 4,
+    "radar": {
+      "ok": true,
+      "v": 2,
+      "asn": 15169,
+      "bot": 0.986,
+      "human": 0.014,
+      "category": "HOSTING_CLOUD_CONTENT",
+      "estimatedUsers": 1455056,
+      "confidenceLevel": 5,
+      "device": {
+        "mobile": 0.371,
+        "desktop": 0.629,
+        "other": 0
+      },
+      "bgp": {
+        "prefixes": 1449,
+        "prefixesV4": 1273,
+        "prefixesV6": 176,
+        "routesValid": 1443,
+        "routesInvalid": 6,
+        "routesUnknown": 0,
+        "routesTotal": 1449,
+        "rpkiValidRatio": 0.996,
+        "hijacks28d": 0
+      }
+    }
+  },
+  "lists": {
+    "ok": true,
+    "hits": [
+      {
+        "id": "firehol1",
+        "name": "FireHOL Level 1",
+        "kind": "attack",
+        "status": "clean",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": "8.8.8.0/24"
+      },
+      {
+        "id": "firehol2",
+        "name": "FireHOL Level 2",
+        "kind": "attack",
+        "status": "clean",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": "8.8.8.0/24"
+      },
+      {
+        "id": "firehol3",
+        "name": "FireHOL Level 3",
+        "kind": "attack",
+        "status": "clean",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": "8.8.8.0/24"
+      },
+      {
+        "id": "blocklistde",
+        "name": "blocklist.de",
+        "kind": "attack",
+        "status": "clean",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": "8.8.8.0/24"
+      },
+      {
+        "id": "greensnow",
+        "name": "GreenSnow",
+        "kind": "attack",
+        "status": "clean",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": "8.8.8.0/24"
+      },
+      {
+        "id": "cybercrime",
+        "name": "CyberCrime C&C",
+        "kind": "attack",
+        "status": "clean",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": "8.8.8.0/24"
+      },
+      {
+        "id": "sfs7d",
+        "name": "StopForumSpam 7d",
+        "kind": "spam",
+        "status": "clean",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": "8.8.8.0/24"
+      },
+      {
+        "id": "dshield",
+        "name": "DShield 7d",
+        "kind": "attack",
+        "status": "clean",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": "8.8.8.0/24"
+      },
+      {
+        "id": "ipsum3",
+        "name": "IPsum ≥3",
+        "kind": "attack",
+        "status": "clean",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": "8.8.8.0/24"
+      },
+      {
+        "id": "etcompromised",
+        "name": "ET Compromised",
+        "kind": "attack",
+        "status": "clean",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": "8.8.8.0/24"
+      },
+      {
+        "id": "ciarmy",
+        "name": "CINS Army",
+        "kind": "attack",
+        "status": "clean",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": "8.8.8.0/24"
+      },
+      {
+        "id": "botscout",
+        "name": "BotScout 7d",
+        "kind": "spam",
+        "status": "clean",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": "8.8.8.0/24"
+      },
+      {
+        "id": "socksproxy",
+        "name": "Socks Proxy 7d",
+        "kind": "proxy",
+        "status": "clean",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": "8.8.8.0/24"
+      },
+      {
+        "id": "sslproxy",
+        "name": "SSL Proxy 7d",
+        "kind": "proxy",
+        "status": "clean",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": "8.8.8.0/24"
+      },
+      {
+        "id": "torexit",
+        "name": "Tor Exits",
+        "kind": "tor",
+        "status": "clean",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": "8.8.8.0/24"
+      },
+      {
+        "id": "x4bdc",
+        "name": "X4BNet Datacenter",
+        "kind": "datacenter",
+        "status": "listed",
+        "match": "8.8.8.0 – 8.8.8.255",
+        "neighbours": [
+          "8.8.8.0",
+          "8.8.8.1",
+          "8.8.8.2",
+          "8.8.8.3",
+          "8.8.8.4",
+          "8.8.8.5",
+          "8.8.8.6",
+          "8.8.8.7",
+          "8.8.8.9",
+          "8.8.8.10",
+          "8.8.8.11",
+          "8.8.8.12",
+          "8.8.8.13",
+          "8.8.8.14",
+          "8.8.8.15",
+          "8.8.8.16",
+          "8.8.8.17",
+          "8.8.8.18",
+          "8.8.8.19",
+          "8.8.8.20",
+          "8.8.8.21",
+          "8.8.8.22",
+          "8.8.8.23",
+          "8.8.8.24",
+          "8.8.8.25",
+          "8.8.8.26",
+          "8.8.8.27",
+          "8.8.8.28",
+          "8.8.8.29",
+          "8.8.8.30",
+          "8.8.8.31",
+          "8.8.8.32",
+          "8.8.8.33",
+          "8.8.8.34",
+          "8.8.8.35",
+          "8.8.8.36",
+          "8.8.8.37",
+          "8.8.8.38",
+          "8.8.8.39",
+          "8.8.8.40",
+          "8.8.8.41",
+          "8.8.8.42",
+          "8.8.8.43",
+          "8.8.8.44",
+          "8.8.8.45",
+          "8.8.8.46",
+          "8.8.8.47",
+          "8.8.8.48",
+          "8.8.8.49",
+          "8.8.8.50",
+          "8.8.8.51",
+          "8.8.8.52",
+          "8.8.8.53",
+          "8.8.8.54",
+          "8.8.8.55",
+          "8.8.8.56",
+          "8.8.8.57",
+          "8.8.8.58",
+          "8.8.8.59",
+          "8.8.8.60",
+          "8.8.8.61",
+          "8.8.8.62",
+          "8.8.8.63",
+          "8.8.8.64",
+          "8.8.8.65",
+          "8.8.8.66",
+          "8.8.8.67",
+          "8.8.8.68",
+          "8.8.8.69",
+          "8.8.8.70",
+          "8.8.8.71",
+          "8.8.8.72",
+          "8.8.8.73",
+          "8.8.8.74",
+          "8.8.8.75",
+          "8.8.8.76",
+          "8.8.8.77",
+          "8.8.8.78",
+          "8.8.8.79",
+          "8.8.8.80",
+          "8.8.8.81",
+          "8.8.8.82",
+          "8.8.8.83",
+          "8.8.8.84",
+          "8.8.8.85",
+          "8.8.8.86",
+          "8.8.8.87",
+          "8.8.8.88",
+          "8.8.8.89",
+          "8.8.8.90",
+          "8.8.8.91",
+          "8.8.8.92",
+          "8.8.8.93",
+          "8.8.8.94",
+          "8.8.8.95",
+          "8.8.8.96",
+          "8.8.8.97",
+          "8.8.8.98",
+          "8.8.8.99",
+          "8.8.8.100",
+          "8.8.8.101",
+          "8.8.8.102",
+          "8.8.8.103",
+          "8.8.8.104",
+          "8.8.8.105",
+          "8.8.8.106",
+          "8.8.8.107",
+          "8.8.8.108",
+          "8.8.8.109",
+          "8.8.8.110",
+          "8.8.8.111",
+          "8.8.8.112",
+          "8.8.8.113",
+          "8.8.8.114",
+          "8.8.8.115",
+          "8.8.8.116",
+          "8.8.8.117",
+          "8.8.8.118",
+          "8.8.8.119",
+          "8.8.8.120",
+          "8.8.8.121",
+          "8.8.8.122",
+          "8.8.8.123",
+          "8.8.8.124",
+          "8.8.8.125",
+          "8.8.8.126",
+          "8.8.8.127",
+          "8.8.8.128",
+          "8.8.8.129",
+          "8.8.8.130",
+          "8.8.8.131",
+          "8.8.8.132",
+          "8.8.8.133",
+          "8.8.8.134",
+          "8.8.8.135",
+          "8.8.8.136",
+          "8.8.8.137",
+          "8.8.8.138",
+          "8.8.8.139",
+          "8.8.8.140",
+          "8.8.8.141",
+          "8.8.8.142",
+          "8.8.8.143",
+          "8.8.8.144",
+          "8.8.8.145",
+          "8.8.8.146",
+          "8.8.8.147",
+          "8.8.8.148",
+          "8.8.8.149",
+          "8.8.8.150",
+          "8.8.8.151",
+          "8.8.8.152",
+          "8.8.8.153",
+          "8.8.8.154",
+          "8.8.8.155",
+          "8.8.8.156",
+          "8.8.8.157",
+          "8.8.8.158",
+          "8.8.8.159",
+          "8.8.8.160",
+          "8.8.8.161",
+          "8.8.8.162",
+          "8.8.8.163",
+          "8.8.8.164",
+          "8.8.8.165",
+          "8.8.8.166",
+          "8.8.8.167",
+          "8.8.8.168",
+          "8.8.8.169",
+          "8.8.8.170",
+          "8.8.8.171",
+          "8.8.8.172",
+          "8.8.8.173",
+          "8.8.8.174",
+          "8.8.8.175",
+          "8.8.8.176",
+          "8.8.8.177",
+          "8.8.8.178",
+          "8.8.8.179",
+          "8.8.8.180",
+          "8.8.8.181",
+          "8.8.8.182",
+          "8.8.8.183",
+          "8.8.8.184",
+          "8.8.8.185",
+          "8.8.8.186",
+          "8.8.8.187",
+          "8.8.8.188",
+          "8.8.8.189",
+          "8.8.8.190",
+          "8.8.8.191",
+          "8.8.8.192",
+          "8.8.8.193",
+          "8.8.8.194",
+          "8.8.8.195",
+          "8.8.8.196",
+          "8.8.8.197",
+          "8.8.8.198",
+          "8.8.8.199",
+          "8.8.8.200",
+          "8.8.8.201",
+          "8.8.8.202",
+          "8.8.8.203",
+          "8.8.8.204",
+          "8.8.8.205",
+          "8.8.8.206",
+          "8.8.8.207",
+          "8.8.8.208",
+          "8.8.8.209",
+          "8.8.8.210",
+          "8.8.8.211",
+          "8.8.8.212",
+          "8.8.8.213",
+          "8.8.8.214",
+          "8.8.8.215",
+          "8.8.8.216",
+          "8.8.8.217",
+          "8.8.8.218",
+          "8.8.8.219",
+          "8.8.8.220",
+          "8.8.8.221",
+          "8.8.8.222",
+          "8.8.8.223",
+          "8.8.8.224",
+          "8.8.8.225",
+          "8.8.8.226",
+          "8.8.8.227",
+          "8.8.8.228",
+          "8.8.8.229",
+          "8.8.8.230",
+          "8.8.8.231",
+          "8.8.8.232",
+          "8.8.8.233",
+          "8.8.8.234",
+          "8.8.8.235",
+          "8.8.8.236",
+          "8.8.8.237",
+          "8.8.8.238",
+          "8.8.8.239",
+          "8.8.8.240",
+          "8.8.8.241",
+          "8.8.8.242",
+          "8.8.8.243",
+          "8.8.8.244",
+          "8.8.8.245",
+          "8.8.8.246",
+          "8.8.8.247",
+          "8.8.8.248",
+          "8.8.8.249",
+          "8.8.8.250",
+          "8.8.8.251",
+          "8.8.8.252",
+          "8.8.8.253",
+          "8.8.8.254",
+          "8.8.8.255"
+        ],
+        "whole": true,
+        "prefix": "8.8.8.0/24"
+      },
+      {
+        "id": "x4bvpn",
+        "name": "X4BNet VPN",
+        "kind": "vpn",
+        "status": "clean",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": "8.8.8.0/24"
+      }
+    ],
+    "asnReputation": {
+      "size": 2640128,
+      "listed": 419,
+      "per10k": 1.59,
+      "baseline": 0.137,
+      "ratio": 11.6
+    }
+  }
+}

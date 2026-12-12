@@ -1,0 +1,2208 @@
+{
+  "report": {
+    "ok": true,
+    "ip": "2606:4700:4700::1111",
+    "asn": "AS13335",
+    "sources": {
+      "ipapi": {
+        "status": "success",
+        "ip": "2606:4700:4700::1111",
+        "country": "Canada",
+        "countryCode": "CA",
+        "region": "Quebec",
+        "city": "Montreal",
+        "timezone": "America/Toronto",
+        "isp": "Cloudflare, Inc.",
+        "org": "Cloudflare, Inc.",
+        "asn": "AS13335",
+        "hostname": "one.one.one.one",
+        "usageType": "hosting",
+        "flags": {
+          "hosting": true,
+          "mobile": false,
+          "proxy": false
+        },
+        "detail": "one.one.one.one",
+        "ms": 52
+      },
+      "dbip": {
+        "status": "error",
+        "error": "maximum number of queries per day exceeded",
+        "ms": 178
+      },
+      "proxycheck": {
+        "status": "success",
+        "ip": "2606:4700:4700::1111",
+        "country": "CA",
+        "region": "Quebec",
+        "city": "Montreal",
+        "lat": 45.5019,
+        "lon": -73.5674,
+        "timezone": "America/Toronto",
+        "asn": "AS13335",
+        "org": "Cloudflare, Inc.",
+        "usageType": "hosting",
+        "risk": 0,
+        "devices": {
+          "address": 0,
+          "subnet": 0
+        },
+        "flags": {
+          "proxy": false,
+          "vpn": false,
+          "tor": false,
+          "hosting": true,
+          "mobile": null,
+          "crawler": false,
+          "abuser": false,
+          "relay": null
+        },
+        "ms": 546
+      },
+      "ipinfo": {
+        "status": "success",
+        "ip": "2606:4700:4700::1111",
+        "country": "US",
+        "region": "California",
+        "city": "San Francisco",
+        "lat": 37.7621,
+        "lon": -122.3971,
+        "timezone": "America/Los_Angeles",
+        "asn": "AS13335",
+        "org": "Cloudflare, Inc.",
+        "companyType": null,
+        "asnType": null,
+        "usageType": null,
+        "flags": {
+          "vpn": null,
+          "proxy": null,
+          "tor": null,
+          "relay": null,
+          "hosting": null,
+          "mobile": null,
+          "bogon": null
+        },
+        "ms": 77
+      },
+      "ip2location": {
+        "status": "success",
+        "ip": "2606:4700:4700:0000:0000:0000:0000:1111",
+        "country": "US",
+        "region": "California",
+        "city": "San Francisco",
+        "lat": 37.77493,
+        "lon": -122.41942,
+        "timezone": "-08:00",
+        "org": "CloudFlare Inc",
+        "usageType": null,
+        "flags": {
+          "proxy": false,
+          "vpn": false,
+          "tor": null,
+          "hosting": null,
+          "mobile": null,
+          "crawler": null,
+          "abuser": null
+        },
+        "ms": 503
+      },
+      "ipapiis": {
+        "status": "success",
+        "ip": "2606:4700:4700::1111",
+        "companyType": null,
+        "asnType": null,
+        "usageType": null,
+        "flags": {
+          "vpn": null,
+          "proxy": null,
+          "tor": null,
+          "hosting": null,
+          "mobile": null,
+          "crawler": null,
+          "abuser": null,
+          "bogon": false
+        },
+        "ms": 75
+      },
+      "abuseipdb": {
+        "status": "success",
+        "ip": "2606:4700:4700::1111",
+        "country": "US",
+        "org": "Cloudflare, Inc.",
+        "hostname": "one.one.one.one",
+        "usageType": "hosting",
+        "risk": 0,
+        "reports": 153,
+        "lastReported": "2026-12-03T05:56:34+00:00",
+        "flags": {
+          "tor": false,
+          "hosting": true,
+          "mobile": null,
+          "abuser": true
+        },
+        "ms": 215
+      },
+      "scamalytics": {
+        "status": "success",
+        "ip": "2606:4700:4700::1111",
+        "risk": 0,
+        "flags": {
+          "vpn": false,
+          "tor": null,
+          "hosting": true,
+          "proxy": false,
+          "relay": false
+        },
+        "ms": 1001
+      },
+      "virustotal": {
+        "status": "success",
+        "ip": "2606:4700:4700::1111",
+        "asn": "AS13335",
+        "org": "Cloudflare, Inc.",
+        "risk": 0,
+        "vtMalicious": 0,
+        "vtSuspicious": 0,
+        "flags": {
+          "abuser": false
+        },
+        "ms": 666
+      },
+      "crowdsec": {
+        "status": "error",
+        "error": "Limit Exceeded",
+        "ms": 1615
+      },
+      "ipregistry": {
+        "status": "error",
+        "error": "Your account has insufficient credits.",
+        "ms": 111
+      },
+      "ipdata": {
+        "status": "success",
+        "ip": "2606:4700:4700::1111",
+        "country": "US",
+        "lat": 39.7599983215332,
+        "lon": -98.5,
+        "asn": "AS13335",
+        "org": "Cloudflare, Inc.",
+        "asnType": "hosting",
+        "usageType": "hosting",
+        "flags": {
+          "tor": false,
+          "vpn": null,
+          "proxy": false,
+          "relay": false,
+          "hosting": true,
+          "abuser": false,
+          "bogon": false
+        },
+        "ms": 364
+      },
+      "vpnapi": {
+        "status": "success",
+        "ip": "2606:4700:4700::1111",
+        "asn": "AS13335",
+        "org": "Cloudflare, Inc.",
+        "flags": {
+          "vpn": true,
+          "proxy": false,
+          "tor": false,
+          "relay": false
+        },
+        "ms": 283
+      },
+      "iphub": {
+        "status": "success",
+        "ip": "2606:4700:4700::1111",
+        "country": "US",
+        "asn": "AS13335",
+        "org": "CLOUDFLARENET",
+        "hostname": "2606:4700:4700::1111",
+        "usageType": "hosting",
+        "flags": {
+          "hosting": true,
+          "proxy": true
+        },
+        "ms": 1004
+      },
+      "getipintel": {
+        "status": "error",
+        "error": "Your connecting IP has been banned from the system or you do not have permission to access a particular service. Did you exceed your query limits? Did you use an invalid email address? If you want more information, please use the contact information on the website",
+        "ms": 302
+      }
+    },
+    "intel": {
+      "shodan": {
+        "ok": true,
+        "status": 200,
+        "ms": 25,
+        "data": {
+          "cpes": [
+            "cpe:/a:cloudflare:cloudflare"
+          ],
+          "hostnames": [
+            "one.one.one.one",
+            "ping.icomera.com"
+          ],
+          "ip": "2606:4700:4700::1111",
+          "ports": [
+            53,
+            80,
+            443,
+            2082,
+            2083,
+            2086,
+            2087,
+            8080,
+            8443,
+            8880
+          ],
+          "tags": [
+            "pqc",
+            "cdn"
+          ],
+          "vulns": []
+        }
+      },
+      "sfs": {
+        "ok": true,
+        "status": 200,
+        "ms": 295,
+        "data": {
+          "success": 1,
+          "ip": {
+            "value": "2606:4700:4700::1111",
+            "frequency": 0,
+            "appears": 0,
+            "asn": 13335,
+            "country": "us",
+            "normalized": "2606:4700:4700::"
+          }
+        }
+      },
+      "otx": {
+        "ok": false,
+        "status": 429,
+        "ms": 159,
+        "data": null
+      },
+      "onionoo": {
+        "ok": true,
+        "status": 200,
+        "ms": 554,
+        "data": {
+          "version": "8.0",
+          "build_revision": "89598ea",
+          "relays_published": "2026-12-12 01:00:00",
+          "relays": [],
+          "bridges_published": "2026-12-12 00:55:48",
+          "bridges": []
+        }
+      },
+      "rdap": {
+        "ok": false,
+        "status": 429,
+        "ms": 177,
+        "data": null
+      },
+      "riperir": {
+        "ok": true,
+        "status": 200,
+        "ms": 1082,
+        "data": {
+          "messages": [
+            [
+              "info",
+              "Result is based on an encompassing, larger prefix: 2606:4700::/32"
+            ]
+          ],
+          "see_also": [],
+          "version": "1.0",
+          "data_call_name": "rir-stats-country",
+          "data_call_status": "supported",
+          "cached": true,
+          "expiry": "2026-12-12T02:41:50.559811",
+          "query_id": "20261212023710-128167e1-decf-478f-811b-9978f9764281",
+          "process_time": 40,
+          "server_id": "app196",
+          "build_version": "v0.12.8-2026.12.10",
+          "pipeline": "1566251",
+          "status": "ok",
+          "status_code": 200,
+          "time": "2026-12-12T02:37:10.461532",
+          "data": {
+            "located_resources": [
+              {
+                "resource": "2606:4700::/32",
+                "location": "US"
+              }
+            ],
+            "result_time": "2026-12-10T00:00:00",
+            "parameters": {
+              "resource": "2606:4700:4700::1111",
+              "query_time": "2026-12-10T00:00:00",
+              "cache": null,
+              "query_resource": "2606:4700:4700::1111"
+            },
+            "earliest_time": "2005-02-18T00:00:00",
+            "latest_time": "2026-12-10T00:00:00"
+          }
+        }
+      },
+      "ripeprefix": {
+        "ok": true,
+        "status": 200,
+        "ms": 1733,
+        "data": {
+          "messages": [
+            [
+              "warning",
+              "Given resource is not announced but result has been aligned to first-level less-specific (2606:4700:4700::/48)."
+            ]
+          ],
+          "see_also": [],
+          "version": "1.3",
+          "data_call_name": "prefix-overview",
+          "data_call_status": "supported",
+          "cached": false,
+          "expiry": "2026-12-12T02:42:11.101396",
+          "query_id": "20261212023711-fd467b6b-cf6d-47ba-a7a3-a1291963abc2",
+          "process_time": 98,
+          "server_id": "app196",
+          "build_version": "v0.12.8-2026.12.10",
+          "pipeline": "1566251",
+          "status": "ok",
+          "status_code": 200,
+          "time": "2026-12-12T02:37:11.103753",
+          "data": {
+            "is_less_specific": true,
+            "announced": true,
+            "asns": [
+              {
+                "asn": 13335,
+                "holder": "CLOUDFLARENET - Cloudflare, Inc."
+              }
+            ],
+            "related_prefixes": [],
+            "resource": "2606:4700:4700::/48",
+            "type": "prefix",
+            "block": {
+              "resource": "2600::/12",
+              "desc": "Designated to ARIN on 03 October 2006 (Status: allocated; Note: 2600::/22, 2604::/22, 2608::/22 and 260c::/22 were allocated on 2005-04-19. The more recent allocation (2006-10-03) incorporates all these previous allocations.)",
+              "name": "IANA IPv6 Global Unicast Address Assignments"
+            },
+            "actual_num_related": 0,
+            "query_time": "2026-12-11T16:00:00",
+            "num_filtered_out": 0
+          }
+        }
+      },
+      "ptr": {
+        "ok": true,
+        "status": 200,
+        "ms": 336,
+        "data": {
+          "Status": 0,
+          "TC": false,
+          "RD": true,
+          "RA": true,
+          "AD": false,
+          "CD": false,
+          "Question": [
+            {
+              "name": "1.1.1.1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.7.4.0.0.7.4.6.0.6.2.ip6.arpa",
+              "type": 12
+            }
+          ],
+          "Answer": [
+            {
+              "name": "1.1.1.1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.7.4.0.0.7.4.6.0.6.2.ip6.arpa",
+              "type": 12,
+              "TTL": 780,
+              "data": "one.one.one.one."
+            }
+          ]
+        }
+      }
+    },
+    "dnsbl": [
+      {
+        "name": "SpamCop",
+        "status": "skip",
+        "kind": "mail"
+      },
+      {
+        "name": "Barracuda",
+        "status": "skip",
+        "kind": "mail"
+      },
+      {
+        "name": "PSBL",
+        "status": "skip",
+        "kind": "mail"
+      },
+      {
+        "name": "Mailspike",
+        "status": "skip",
+        "kind": "mail"
+      },
+      {
+        "name": "UCEPROTECT L1",
+        "status": "skip",
+        "kind": "mail"
+      },
+      {
+        "name": "GBUdb Truncate",
+        "status": "skip",
+        "kind": "mail"
+      },
+      {
+        "name": "NordSpam",
+        "status": "skip",
+        "kind": "mail"
+      },
+      {
+        "name": "JustSpam",
+        "status": "skip",
+        "kind": "mail"
+      },
+      {
+        "name": "SpamEatingMonkey",
+        "status": "skip",
+        "kind": "mail"
+      },
+      {
+        "name": "SPFBL",
+        "status": "skip",
+        "kind": "mail"
+      },
+      {
+        "name": "0spam",
+        "status": "skip",
+        "kind": "mail"
+      },
+      {
+        "name": "InterServer",
+        "status": "skip",
+        "kind": "abuse"
+      },
+      {
+        "name": "blocklist.de",
+        "status": "skip",
+        "kind": "abuse"
+      },
+      {
+        "name": "S5H",
+        "status": "skip",
+        "kind": "abuse"
+      },
+      {
+        "name": "DroneBL",
+        "status": "skip",
+        "kind": "abuse"
+      },
+      {
+        "name": "dan.me.uk Tor",
+        "status": "clean",
+        "kind": "tor"
+      }
+    ],
+    "asnIntel": {
+      "peeringdb": {
+        "ok": true,
+        "status": 200,
+        "ms": 3514,
+        "data": {
+          "data": [
+            {
+              "id": 4224,
+              "org_id": 4715,
+              "name": "Cloudflare",
+              "aka": "",
+              "name_long": "",
+              "website": "https://www.cloudflare.com",
+              "social_media": [
+                {
+                  "service": "website",
+                  "identifier": "https://www.cloudflare.com"
+                }
+              ],
+              "asn": 13335,
+              "looking_glass": "",
+              "route_server": "",
+              "irr_as_set": "ARIN::AS13335:AS-CLOUDFLARE",
+              "info_type": "Content",
+              "info_types": [
+                "Content"
+              ],
+              "info_prefixes4": 80000,
+              "info_prefixes6": 30000,
+              "info_traffic": "",
+              "info_ratio": "Mostly Outbound",
+              "info_scope": "Global",
+              "info_unicast": true,
+              "info_multicast": false,
+              "info_ipv6": true,
+              "info_never_via_route_servers": false,
+              "ix_count": 357,
+              "fac_count": 223,
+              "notes": "Cloudflare operates a global anycast network. All peers are required to have a complete PeeringDB entry and a 24x7 NOC. PeeringDB is used for provisioning peering sessions. The number of prefixes we advertise will vary across sessions, and may change over time.\n\nAutomated IX peering is available through [Cloudflare Peering Portal](https://peering.cloudflare.com). You must authenticate using PeeringDB OIDC. Only ASN admins on PeeringDB are able to request peering.\n\nNetworks consistently exchanging more than 10 Gbps of traffic in a single location may request a PNI. Only 100G (LR1 & LR4) and 400G (FR4 & LR4) transceivers are supported. Networks may also be eligible for embedded caches.\n\nPeering and embedded cache guidelines available at [cloudflare.com/peering-policy](https://www.cloudflare.com/peering-policy/).\n\nSubmit verifiable abuse reports to [cloudflare.com/abuse](https://www.cloudflare.com/trust-hub/abuse-approach/). Do not send abuse reports to NOC / Policy email addresses.\n\nTo open ticket with NOC, please use [NOC form](https://www.cloudflare.com/noc/). To report incorrect GeoIP for a network you operate, please use [GeoIP corrections](https://www.cloudflare.com/lp/ip-corrections/).",
+              "netixlan_updated": "2026-11-19T00:09:11Z",
+              "netfac_updated": "2026-11-10T23:18:48Z",
+              "poc_updated": "2025-12-04T21:15:09Z",
+              "policy_url": "https://www.cloudflare.com/peering-policy/",
+              "policy_general": "Open",
+              "policy_locations": "Preferred",
+              "policy_ratio": false,
+              "policy_contracts": "Not Required",
+              "allow_ixp_update": false,
+              "ixp_update_exclude": [],
+              "status_dashboard": "https://www.cloudflarestatus.com/",
+              "rir_status": "ok",
+              "rir_status_updated": "2024-06-26T04:47:55Z",
+              "logo": "https://peeringdb-media-prod.s3.amazonaws.com/media/logos_user_supplied/network-4224-70070349.png",
+              "meta": {},
+              "created": "2011-09-06T19:40:05Z",
+              "updated": "2026-11-23T13:52:23Z",
+              "status": "ok"
+            }
+          ],
+          "meta": {}
+        }
+      },
+      "routingStatus": {
+        "ok": false,
+        "status": 0,
+        "ms": 8000,
+        "data": null
+      },
+      "autnum": {
+        "ok": true,
+        "status": 200,
+        "ms": 4334,
+        "data": {
+          "endAutnum": 13335,
+          "entities": [
+            {
+              "entities": [
+                {
+                  "events": [
+                    {
+                      "eventAction": "last changed",
+                      "eventDate": "2024-09-04T13:14:53-04:00"
+                    },
+                    {
+                      "eventAction": "registration",
+                      "eventDate": "2011-02-14T19:00:47-05:00"
+                    }
+                  ],
+                  "handle": "ABUSE2916-ARIN",
+                  "links": [
+                    {
+                      "href": "https://rdap.arin.net/registry/entity/ABUSE2916-ARIN",
+                      "rel": "self",
+                      "type": "application/rdap+json",
+                      "value": "https://rdap.arin.net/registry/autnum/13335"
+                    },
+                    {
+                      "href": "https://whois.arin.net/rest/poc/ABUSE2916-ARIN",
+                      "rel": "alternate",
+                      "type": "application/xml",
+                      "value": "https://rdap.arin.net/registry/autnum/13335"
+                    }
+                  ],
+                  "objectClassName": "entity",
+                  "port43": "whois.arin.net",
+                  "remarks": [
+                    {
+                      "description": [
+                        "All Cloudflare abuse reporting can be done via https://www.cloudflare.com/abuse"
+                      ],
+                      "title": "Registration Comments"
+                    },
+                    {
+                      "description": [
+                        "ARIN has attempted to validate the data for this POC, but has received no response from the POC since 2025-09-04"
+                      ],
+                      "title": "Unvalidated POC"
+                    }
+                  ],
+                  "roles": [
+                    "abuse"
+                  ],
+                  "vcardArray": [
+                    "vcard",
+                    [
+                      [
+                        "version",
+                        {},
+                        "text",
+                        "4.0"
+                      ],
+                      [
+                        "adr",
+                        {
+                          "label": "101 Townsend Street\nSan Francisco\nCA\n94107\nUnited States"
+                        },
+                        "text",
+                        [
+                          "",
+                          "",
+                          "",
+                          "",
+                          "",
+                          "",
+                          ""
+                        ]
+                      ],
+                      [
+                        "fn",
+                        {},
+                        "text",
+                        "Abuse"
+                      ],
+                      [
+                        "org",
+                        {},
+                        "text",
+                        "Cloudflare, Inc."
+                      ],
+                      [
+                        "kind",
+                        {},
+                        "text",
+                        "group"
+                      ],
+                      [
+                        "email",
+                        {},
+                        "text",
+                        "abuse@cloudflare.com"
+                      ],
+                      [
+                        "tel",
+                        {
+                          "type": [
+                            "work",
+                            "voice"
+                          ]
+                        },
+                        "text",
+                        "+1-650-319-8930"
+                      ]
+                    ]
+                  ]
+                },
+                {
+                  "events": [
+                    {
+                      "eventAction": "last changed",
+                      "eventDate": "2026-06-12T04:48:05-04:00"
+                    },
+                    {
+                      "eventAction": "registration",
+                      "eventDate": "2011-04-19T16:11:36-04:00"
+                    }
+                  ],
+                  "handle": "ADMIN2521-ARIN",
+                  "links": [
+                    {
+                      "href": "https://rdap.arin.net/registry/entity/ADMIN2521-ARIN",
+                      "rel": "self",
+                      "type": "application/rdap+json",
+                      "value": "https://rdap.arin.net/registry/autnum/13335"
+                    },
+                    {
+                      "href": "https://whois.arin.net/rest/poc/ADMIN2521-ARIN",
+                      "rel": "alternate",
+                      "type": "application/xml",
+                      "value": "https://rdap.arin.net/registry/autnum/13335"
+                    }
+                  ],
+                  "objectClassName": "entity",
+                  "port43": "whois.arin.net",
+                  "remarks": [
+                    {
+                      "description": [
+                        "All Cloudflare abuse reporting can be done via https://www.cloudflare.com/abuse"
+                      ],
+                      "title": "Registration Comments"
+                    }
+                  ],
+                  "roles": [
+                    "administrative",
+                    "technical"
+                  ],
+                  "status": [
+                    "validated"
+                  ],
+                  "vcardArray": [
+                    "vcard",
+                    [
+                      [
+                        "version",
+                        {},
+                        "text",
+                        "4.0"
+                      ],
+                      [
+                        "adr",
+                        {
+                          "label": "101 Townsend Street\nSan Francisco\nCA\n94107\nUnited States"
+                        },
+                        "text",
+                        [
+                          "",
+                          "",
+                          "",
+                          "",
+                          "",
+                          "",
+                          ""
+                        ]
+                      ],
+                      [
+                        "fn",
+                        {},
+                        "text",
+                        "Admin"
+                      ],
+                      [
+                        "org",
+                        {},
+                        "text",
+                        "Cloudflare, Inc."
+                      ],
+                      [
+                        "kind",
+                        {},
+                        "text",
+                        "group"
+                      ],
+                      [
+                        "email",
+                        {},
+                        "text",
+                        "rir@cloudflare.com"
+                      ],
+                      [
+                        "tel",
+                        {
+                          "type": [
+                            "work",
+                            "voice"
+                          ]
+                        },
+                        "text",
+                        "+1-650-319-8930"
+                      ]
+                    ]
+                  ]
+                },
+                {
+                  "events": [
+                    {
+                      "eventAction": "last changed",
+                      "eventDate": "2026-08-23T22:28:37-04:00"
+                    },
+                    {
+                      "eventAction": "registration",
+                      "eventDate": "2021-07-01T14:10:58-04:00"
+                    }
+                  ],
+                  "handle": "CLOUD146-ARIN",
+                  "links": [
+                    {
+                      "href": "https://rdap.arin.net/registry/entity/CLOUD146-ARIN",
+                      "rel": "self",
+                      "type": "application/rdap+json",
+                      "value": "https://rdap.arin.net/registry/autnum/13335"
+                    },
+                    {
+                      "href": "https://whois.arin.net/rest/poc/CLOUD146-ARIN",
+                      "rel": "alternate",
+                      "type": "application/xml",
+                      "value": "https://rdap.arin.net/registry/autnum/13335"
+                    }
+                  ],
+                  "objectClassName": "entity",
+                  "port43": "whois.arin.net",
+                  "roles": [
+                    "noc",
+                    "routing"
+                  ],
+                  "status": [
+                    "validated"
+                  ],
+                  "vcardArray": [
+                    "vcard",
+                    [
+                      [
+                        "version",
+                        {},
+                        "text",
+                        "4.0"
+                      ],
+                      [
+                        "adr",
+                        {
+                          "label": "101 Townsend St\nSan Francsico\nCA\n94107\nUnited States"
+                        },
+                        "text",
+                        [
+                          "",
+                          "",
+                          "",
+                          "",
+                          "",
+                          "",
+                          ""
+                        ]
+                      ],
+                      [
+                        "fn",
+                        {},
+                        "text",
+                        "Cloudflare-NOC"
+                      ],
+                      [
+                        "org",
+                        {},
+                        "text",
+                        "Cloudflare, Inc"
+                      ],
+                      [
+                        "kind",
+                        {},
+                        "text",
+                        "group"
+                      ],
+                      [
+                        "email",
+                        {},
+                        "text",
+                        "noc@cloudflare.com"
+                      ],
+                      [
+                        "tel",
+                        {
+                          "type": [
+                            "work",
+                            "voice"
+                          ]
+                        },
+                        "text",
+                        "+1-650-319-8930"
+                      ]
+                    ]
+                  ]
+                }
+              ],
+              "events": [
+                {
+                  "eventAction": "last changed",
+                  "eventDate": "2024-11-25T11:09:46-05:00"
+                },
+                {
+                  "eventAction": "registration",
+                  "eventDate": "2010-07-09T14:10:42-04:00"
+                }
+              ],
+              "handle": "CLOUD14",
+              "links": [
+                {
+                  "href": "https://rdap.arin.net/registry/entity/CLOUD14",
+                  "rel": "self",
+                  "type": "application/rdap+json",
+                  "value": "https://rdap.arin.net/registry/autnum/13335"
+                },
+                {
+                  "href": "https://whois.arin.net/rest/org/CLOUD14",
+                  "rel": "alternate",
+                  "type": "application/xml",
+                  "value": "https://rdap.arin.net/registry/autnum/13335"
+                }
+              ],
+              "objectClassName": "entity",
+              "port43": "whois.arin.net",
+              "roles": [
+                "registrant"
+              ],
+              "vcardArray": [
+                "vcard",
+                [
+                  [
+                    "version",
+                    {},
+                    "text",
+                    "4.0"
+                  ],
+                  [
+                    "fn",
+                    {},
+                    "text",
+                    "Cloudflare, Inc."
+                  ],
+                  [
+                    "adr",
+                    {
+                      "label": "101 Townsend Street\nSan Francisco\nCA\n94107\nUnited States"
+                    },
+                    "text",
+                    [
+                      "",
+                      "",
+                      "",
+                      "",
+                      "",
+                      "",
+                      ""
+                    ]
+                  ],
+                  [
+                    "kind",
+                    {},
+                    "text",
+                    "org"
+                  ]
+                ]
+              ]
+            },
+            {
+              "events": [
+                {
+                  "eventAction": "last changed",
+                  "eventDate": "2024-09-04T13:14:53-04:00"
+                },
+                {
+                  "eventAction": "registration",
+                  "eventDate": "2011-02-14T19:00:47-05:00"
+                }
+              ],
+              "handle": "ABUSE2916-ARIN",
+              "links": [
+                {
+                  "href": "https://rdap.arin.net/registry/entity/ABUSE2916-ARIN",
+                  "rel": "self",
+                  "type": "application/rdap+json",
+                  "value": "https://rdap.arin.net/registry/autnum/13335"
+                },
+                {
+                  "href": "https://whois.arin.net/rest/poc/ABUSE2916-ARIN",
+                  "rel": "alternate",
+                  "type": "application/xml",
+                  "value": "https://rdap.arin.net/registry/autnum/13335"
+                }
+              ],
+              "objectClassName": "entity",
+              "port43": "whois.arin.net",
+              "remarks": [
+                {
+                  "description": [
+                    "All Cloudflare abuse reporting can be done via https://www.cloudflare.com/abuse"
+                  ],
+                  "title": "Registration Comments"
+                },
+                {
+                  "description": [
+                    "ARIN has attempted to validate the data for this POC, but has received no response from the POC since 2025-09-04"
+                  ],
+                  "title": "Unvalidated POC"
+                }
+              ],
+              "roles": [
+                "abuse"
+              ],
+              "vcardArray": [
+                "vcard",
+                [
+                  [
+                    "version",
+                    {},
+                    "text",
+                    "4.0"
+                  ],
+                  [
+                    "adr",
+                    {
+                      "label": "101 Townsend Street\nSan Francisco\nCA\n94107\nUnited States"
+                    },
+                    "text",
+                    [
+                      "",
+                      "",
+                      "",
+                      "",
+                      "",
+                      "",
+                      ""
+                    ]
+                  ],
+                  [
+                    "fn",
+                    {},
+                    "text",
+                    "Abuse"
+                  ],
+                  [
+                    "org",
+                    {},
+                    "text",
+                    "Cloudflare, Inc."
+                  ],
+                  [
+                    "kind",
+                    {},
+                    "text",
+                    "group"
+                  ],
+                  [
+                    "email",
+                    {},
+                    "text",
+                    "abuse@cloudflare.com"
+                  ],
+                  [
+                    "tel",
+                    {
+                      "type": [
+                        "work",
+                        "voice"
+                      ]
+                    },
+                    "text",
+                    "+1-650-319-8930"
+                  ]
+                ]
+              ]
+            },
+            {
+              "events": [
+                {
+                  "eventAction": "last changed",
+                  "eventDate": "2026-04-30T05:15:18-04:00"
+                },
+                {
+                  "eventAction": "registration",
+                  "eventDate": "2011-04-19T16:25:31-04:00"
+                }
+              ],
+              "handle": "NOC11962-ARIN",
+              "links": [
+                {
+                  "href": "https://rdap.arin.net/registry/entity/NOC11962-ARIN",
+                  "rel": "self",
+                  "type": "application/rdap+json",
+                  "value": "https://rdap.arin.net/registry/autnum/13335"
+                },
+                {
+                  "href": "https://whois.arin.net/rest/poc/NOC11962-ARIN",
+                  "rel": "alternate",
+                  "type": "application/xml",
+                  "value": "https://rdap.arin.net/registry/autnum/13335"
+                }
+              ],
+              "objectClassName": "entity",
+              "port43": "whois.arin.net",
+              "remarks": [
+                {
+                  "description": [
+                    "All Cloudflare abuse reporting can be done via https://www.cloudflare.com/abuse"
+                  ],
+                  "title": "Registration Comments"
+                }
+              ],
+              "roles": [
+                "noc"
+              ],
+              "status": [
+                "validated"
+              ],
+              "vcardArray": [
+                "vcard",
+                [
+                  [
+                    "version",
+                    {},
+                    "text",
+                    "4.0"
+                  ],
+                  [
+                    "adr",
+                    {
+                      "label": "101 Townsend Street\nSan Francisco\nCA\n94107\nUnited States"
+                    },
+                    "text",
+                    [
+                      "",
+                      "",
+                      "",
+                      "",
+                      "",
+                      "",
+                      ""
+                    ]
+                  ],
+                  [
+                    "fn",
+                    {},
+                    "text",
+                    "NOC"
+                  ],
+                  [
+                    "org",
+                    {},
+                    "text",
+                    "Cloudflare, Inc."
+                  ],
+                  [
+                    "kind",
+                    {},
+                    "text",
+                    "group"
+                  ],
+                  [
+                    "email",
+                    {},
+                    "text",
+                    "noc@cloudflare.com"
+                  ],
+                  [
+                    "tel",
+                    {
+                      "type": [
+                        "work",
+                        "voice"
+                      ]
+                    },
+                    "text",
+                    "+1-650-319-8930"
+                  ]
+                ]
+              ]
+            },
+            {
+              "events": [
+                {
+                  "eventAction": "last changed",
+                  "eventDate": "2026-06-12T04:48:05-04:00"
+                },
+                {
+                  "eventAction": "registration",
+                  "eventDate": "2011-04-19T16:11:36-04:00"
+                }
+              ],
+              "handle": "ADMIN2521-ARIN",
+              "links": [
+                {
+                  "href": "https://rdap.arin.net/registry/entity/ADMIN2521-ARIN",
+                  "rel": "self",
+                  "type": "application/rdap+json",
+                  "value": "https://rdap.arin.net/registry/autnum/13335"
+                },
+                {
+                  "href": "https://whois.arin.net/rest/poc/ADMIN2521-ARIN",
+                  "rel": "alternate",
+                  "type": "application/xml",
+                  "value": "https://rdap.arin.net/registry/autnum/13335"
+                }
+              ],
+              "objectClassName": "entity",
+              "port43": "whois.arin.net",
+              "remarks": [
+                {
+                  "description": [
+                    "All Cloudflare abuse reporting can be done via https://www.cloudflare.com/abuse"
+                  ],
+                  "title": "Registration Comments"
+                }
+              ],
+              "roles": [
+                "technical"
+              ],
+              "status": [
+                "validated"
+              ],
+              "vcardArray": [
+                "vcard",
+                [
+                  [
+                    "version",
+                    {},
+                    "text",
+                    "4.0"
+                  ],
+                  [
+                    "adr",
+                    {
+                      "label": "101 Townsend Street\nSan Francisco\nCA\n94107\nUnited States"
+                    },
+                    "text",
+                    [
+                      "",
+                      "",
+                      "",
+                      "",
+                      "",
+                      "",
+                      ""
+                    ]
+                  ],
+                  [
+                    "fn",
+                    {},
+                    "text",
+                    "Admin"
+                  ],
+                  [
+                    "org",
+                    {},
+                    "text",
+                    "Cloudflare, Inc."
+                  ],
+                  [
+                    "kind",
+                    {},
+                    "text",
+                    "group"
+                  ],
+                  [
+                    "email",
+                    {},
+                    "text",
+                    "rir@cloudflare.com"
+                  ],
+                  [
+                    "tel",
+                    {
+                      "type": [
+                        "work",
+                        "voice"
+                      ]
+                    },
+                    "text",
+                    "+1-650-319-8930"
+                  ]
+                ]
+              ]
+            }
+          ],
+          "events": [
+            {
+              "eventAction": "last changed",
+              "eventDate": "2017-02-17T18:04:32-05:00"
+            },
+            {
+              "eventAction": "registration",
+              "eventDate": "2010-07-14T18:35:57-04:00"
+            }
+          ],
+          "handle": "AS13335",
+          "links": [
+            {
+              "href": "https://rdap.arin.net/registry/autnum/13335",
+              "rel": "self",
+              "type": "application/rdap+json",
+              "value": "https://rdap.arin.net/registry/autnum/13335"
+            },
+            {
+              "href": "https://whois.arin.net/rest/asn/AS13335",
+              "rel": "alternate",
+              "type": "application/xml",
+              "value": "https://rdap.arin.net/registry/autnum/13335"
+            }
+          ],
+          "name": "CLOUDFLARENET",
+          "notices": [
+            {
+              "description": [
+                "By using the ARIN RDAP/Whois service, you are agreeing to the RDAP/Whois Terms of Use"
+              ],
+              "links": [
+                {
+                  "href": "https://www.arin.net/resources/registry/whois/tou/",
+                  "rel": "terms-of-service",
+                  "type": "text/html",
+                  "value": "https://rdap.arin.net/registry/autnum/13335"
+                }
+              ],
+              "title": "Terms of Service"
+            },
+            {
+              "description": [
+                "If you see inaccuracies in the results, please visit: "
+              ],
+              "links": [
+                {
+                  "href": "https://www.arin.net/resources/registry/whois/inaccuracy_reporting/",
+                  "rel": "inaccuracy-report",
+                  "type": "text/html",
+                  "value": "https://rdap.arin.net/registry/autnum/13335"
+                }
+              ],
+              "title": "Whois Inaccuracy Reporting"
+            },
+            {
+              "description": [
+                "Copyright 1997-2026, American Registry for Internet Numbers, Ltd."
+              ],
+              "title": "Copyright Notice"
+            }
+          ],
+          "objectClassName": "autnum",
+          "port43": "whois.arin.net",
+          "rdapConformance": [
+            "nro_rdap_profile_0",
+            "rdap_level_0",
+            "nro_rdap_profile_asn_flat_0"
+          ],
+          "remarks": [
+            {
+              "description": [
+                "All Cloudflare abuse reporting can be done via https://www.cloudflare.com/abuse"
+              ],
+              "title": "Registration Comments"
+            }
+          ],
+          "startAutnum": 13335,
+          "status": [
+            "active"
+          ]
+        }
+      },
+      "rpki": {
+        "ok": true,
+        "status": 200,
+        "ms": 407,
+        "data": {
+          "messages": [],
+          "see_also": [],
+          "version": "0.3",
+          "data_call_name": "rpki-validation",
+          "data_call_status": "supported",
+          "cached": false,
+          "expiry": "2026-12-12T02:42:12.105827",
+          "query_id": "20261212023712-93da7beb-cbae-4ad0-99bd-b9d57843126a",
+          "process_time": 12,
+          "server_id": "app196",
+          "build_version": "v0.12.8-2026.12.10",
+          "pipeline": "1566251",
+          "status": "ok",
+          "status_code": 200,
+          "time": "2026-12-12T02:37:12.107897",
+          "data": {
+            "validating_roas": [
+              {
+                "origin": "13335",
+                "prefix": "2606:4700:4700::/48",
+                "validity": "valid",
+                "max_length": 48
+              }
+            ],
+            "status": "valid",
+            "validator": "riswhois",
+            "resource": "13335",
+            "prefix": "2606:4700:4700::/48"
+          }
+        }
+      }
+    },
+    "crowd": {
+      "ipquery": {
+        "ok": true,
+        "status": 200,
+        "ms": 605,
+        "data": {
+          "ip": "2606:4700:4700::1111",
+          "isp": {
+            "asn": "AS13335",
+            "org": "Cloudflare, Inc.",
+            "isp": "Cloudflare, Inc."
+          },
+          "location": {
+            "country": "United States",
+            "country_code": "US",
+            "city": "San Francisco",
+            "state": "California",
+            "zipcode": "",
+            "latitude": 37.77635159981333,
+            "longitude": -122.40593799087185,
+            "timezone": "America/Los_Angeles",
+            "localtime": "2026-12-02T22:43:11"
+          },
+          "risk": {
+            "is_mobile": false,
+            "is_vpn": false,
+            "is_tor": false,
+            "is_proxy": false,
+            "is_datacenter": true,
+            "risk_score": 0
+          }
+        },
+        "updatedAt": "2026-12-03T16:22:24.899Z"
+      },
+      "geoiplookup": {
+        "ok": true,
+        "status": 200,
+        "ms": 784,
+        "data": {
+          "ip": "2606:4700:4700::1111",
+          "isp": "Cloudflare, Inc.",
+          "org": "Cloudflare, Inc.",
+          "hostname": "",
+          "latitude": 45.5019,
+          "longitude": -73.5674,
+          "postal_code": "",
+          "city": "Montreal",
+          "country_code": "CA",
+          "country_name": "Canada",
+          "continent_code": "NA",
+          "continent_name": "North America",
+          "region": "Quebec",
+          "district": "",
+          "timezone_name": "America/Toronto",
+          "connection_type": "Corporate",
+          "asn_number": 13335,
+          "asn_org": "Cloudflare, Inc.",
+          "asn": "AS13335 - Cloudflare, Inc.",
+          "currency_code": "CAD",
+          "currency_name": "Canadian Dollar",
+          "language_code": "en",
+          "language_name": "English",
+          "success": true,
+          "premium": false
+        },
+        "updatedAt": "2026-12-03T16:22:24.899Z"
+      },
+      "iplocation": {
+        "ok": true,
+        "status": 200,
+        "ms": 674,
+        "data": {
+          "ip": "2606:4700:4700::1111",
+          "ip_number": "50543257694033307102031451402929180945",
+          "ip_version": 6,
+          "country_name": "United States of America",
+          "country_code2": "US",
+          "isp": "CloudFlare Inc.",
+          "response_code": "200",
+          "response_message": "OK"
+        },
+        "updatedAt": "2026-12-03T16:22:24.899Z"
+      },
+      "maxmind": {
+        "ok": true,
+        "status": 200,
+        "ms": 3584,
+        "data": {
+          "messages": [],
+          "see_also": [],
+          "version": "1.0",
+          "data_call_name": "maxmind-geo-lite",
+          "data_call_status": "supported",
+          "cached": false,
+          "query_id": "20261203064314-fdf0c104-6eef-4c34-932a-6c1244242469",
+          "process_time": 51,
+          "server_id": "app180",
+          "build_version": "v0.12.5-2026.12.02",
+          "pipeline": "1551086",
+          "status": "ok",
+          "status_code": 200,
+          "time": "2026-12-03T06:43:14.498583",
+          "data": {
+            "located_resources": [
+              {
+                "resource": "2606:4700:4700::1111/128",
+                "locations": [
+                  {
+                    "country": "?",
+                    "city": "",
+                    "resources": [
+                      "2606:4700:4700::/48"
+                    ],
+                    "latitude": 0,
+                    "longitude": 0,
+                    "covered_percentage": 100
+                  }
+                ],
+                "unknown_percentage": 0
+              }
+            ],
+            "unknown_percentage": {
+              "v6": 0
+            },
+            "result_time": "2026-12-01T16:45:57",
+            "latest_time": "2026-12-01T16:45:57",
+            "earliest_time": "2026-12-01T16:45:57",
+            "parameters": {
+              "resource": "2606:4700:4700::1111/128",
+              "resolution": "raw",
+              "cache": null
+            }
+          }
+        },
+        "updatedAt": "2026-12-03T16:22:24.899Z"
+      },
+      "netatlas": {
+        "ok": true,
+        "status": 200,
+        "ms": 768,
+        "data": {
+          "ip": "2606:4700:4700::1111",
+          "country_code": "US",
+          "country": "United States of America",
+          "country_flag": "🇺🇸",
+          "continent": "North America",
+          "as_number": "13335",
+          "as_description": "CLOUDFLARENET - Cloudflare, Inc.",
+          "cidr": "2606:4700:4700::/48",
+          "location": {
+            "country_code": "CA",
+            "country": "Canada",
+            "region": "Quebec",
+            "city": "Montreal",
+            "latitude": 45.5019,
+            "longitude": -73.5674,
+            "accuracy_km": 100,
+            "source": "baseline",
+            "confidence": "medium"
+          },
+          "error": null,
+          "version": "0.28.6"
+        },
+        "updatedAt": "2026-12-03T16:22:24.899Z"
+      },
+      "ipsb": {
+        "ok": true,
+        "status": 200,
+        "ms": 918,
+        "data": {
+          "region": "California",
+          "organization": "Cloudflare",
+          "isp": "Cloudflare",
+          "city": "San Francisco (South Beach)",
+          "asn_organization": "Cloudflare, Inc.",
+          "asn": 13335,
+          "latitude": 37.7803,
+          "ip": "2606:4700:4700::1111",
+          "continent_code": "NA",
+          "country": "United States",
+          "country_code": "US",
+          "longitude": -122.39
+        },
+        "updatedAt": "2026-12-03T16:22:24.899Z"
+      },
+      "ipleak": {
+        "ok": true,
+        "status": 200,
+        "ms": 1106,
+        "data": {
+          "as_number": 13335,
+          "isp_name": "Cloudflare, Inc.",
+          "as_network": "2606:4700:4700::/48",
+          "country_code": null,
+          "country_name": null,
+          "country_eu": false,
+          "registered_country_code": "US",
+          "registered_country_name": "United States",
+          "region_code": null,
+          "region_name": null,
+          "continent_code": null,
+          "continent_name": null,
+          "city_name": null,
+          "postal_code": null,
+          "postal_confidence": null,
+          "latitude": null,
+          "longitude": null,
+          "accuracy_radius": null,
+          "time_zone": null,
+          "metro_code": null,
+          "level": "min",
+          "cache": 1796280192,
+          "ip": "2606:4700:4700::1111",
+          "query_text": "2606:4700:4700::1111",
+          "query_type": "ip",
+          "query_date": 1796280192
+        },
+        "updatedAt": "2026-12-03T16:22:24.899Z"
+      },
+      "geojs": {
+        "ok": true,
+        "status": 200,
+        "ms": 966,
+        "data": {
+          "area_code": "0",
+          "asn": 13335,
+          "ip": "2606:4700:4700::1111",
+          "latitude": "nil",
+          "longitude": "nil",
+          "organization": "AS13335 Cloudflare, Inc.",
+          "organization_name": "Cloudflare, Inc."
+        },
+        "updatedAt": "2026-12-03T16:22:24.899Z"
+      },
+      "ipguide": {
+        "ok": true,
+        "status": 200,
+        "ms": 1007,
+        "data": {
+          "ip": "2606:4700:4700::1111",
+          "network": {
+            "cidr": "2606:4700:4700::/48",
+            "hosts": {
+              "start": "2606:4700:4700::",
+              "end": "2606:4700:4700:ffff:ffff:ffff:ffff:ffff"
+            },
+            "autonomous_system": {
+              "asn": 13335,
+              "name": "CLOUDFLARENET - Cloudflare, Inc.",
+              "organization": "Cloudflare, Inc.",
+              "country": "US",
+              "rir": "ARIN"
+            }
+          },
+          "location": {
+            "city": null,
+            "country": null,
+            "timezone": null,
+            "latitude": null,
+            "longitude": null
+          }
+        },
+        "updatedAt": "2026-12-03T16:22:24.899Z"
+      },
+      "blackbox": {
+        "ok": true,
+        "status": 200,
+        "ms": 1526,
+        "data": {
+          "ip": "2606:4700:4700::1111",
+          "error": null,
+          "asn": {
+            "name": "Cloudflare, Inc.",
+            "number": 13335,
+            "network": "2606:4700:4700::",
+            "cidr": 48
+          },
+          "classification": "hosting",
+          "confidence": 0.833,
+          "categories": {
+            "bogon": 0,
+            "tor": 0,
+            "vpn": 0,
+            "privacy_relay": 0,
+            "hosting": 0.833,
+            "mobile": 0,
+            "residential": 0,
+            "business": 0.167,
+            "unknown": 0
+          },
+          "signals": {
+            "bogon": false,
+            "cloud": false,
+            "hosting": true,
+            "proxy": false,
+            "spamhaus": false,
+            "tor": false,
+            "vpnasn": false,
+            "goodvpn": false,
+            "warp": false,
+            "mobileasn": false,
+            "residentialasn": false,
+            "businessasn": false,
+            "sfs_listed": false,
+            "sfs_heavy_listed": false,
+            "sfs_toxic": false,
+            "ic3_listed": false,
+            "rpki_invalid": false,
+            "moas": false,
+            "ix_lan": false
+          },
+          "ix": null,
+          "evidence": [
+            "hosting_asn",
+            "fcrdns_confirmed"
+          ],
+          "suspicious": false,
+          "rdns": {
+            "hostname": "one.one.one.one",
+            "category": null,
+            "match": null,
+            "apex": "one.one",
+            "ispApex": false,
+            "autoGeneratedPtr": false,
+            "vpnProvider": null,
+            "vpnSuffix": null,
+            "hasMX": false,
+            "hasSPF": false,
+            "mxMatch": false,
+            "spfAuthorizes": false,
+            "fcrdns": true
+          },
+          "version": "1.36.2"
+        },
+        "updatedAt": "2026-12-03T16:22:24.899Z"
+      },
+      "netcoffee": {
+        "ok": true,
+        "status": 200,
+        "ms": 11,
+        "data": {
+          "ip": "2606:4700:4700::1111",
+          "cidr": "2606:4700:4700::0/48",
+          "is_bogon": false,
+          "is_datacenter": true,
+          "isResidential": false,
+          "is_vpn": false,
+          "is_proxy": false,
+          "is_tor": false,
+          "is_crawler": false,
+          "is_abuser": false,
+          "is_mobile": false,
+          "company_type": "hosting",
+          "company_name": "Cloudflare, Inc.",
+          "abuser_score": "",
+          "datacenter_name": "",
+          "asn": 13335,
+          "asOrganization": "Cloudflare, Inc.",
+          "country": "United States",
+          "countryCode": "us",
+          "region": "California",
+          "city": "San Francisco",
+          "src": "g1",
+          "rdns": "one.one.one.one",
+          "asname": "CLOUDFLARENET",
+          "range": {
+            "first": "2606:4700:4700::",
+            "last": "2606:4700:4700:ffff:ffff:ffff:ffff:ffff",
+            "count": 1.2089258196146292e+24,
+            "prefix": 48
+          },
+          "asn_kind": "hosting",
+          "rpki_status": "valid",
+          "trust_score": 85,
+          "asn_tbps": "100+Tbps",
+          "asn_ipv4_count": 1604096,
+          "asn_allocated": "2010-07-14",
+          "reddit_blocked": false,
+          "ai_verdict": {
+            "label": "公共 DNS 任播",
+            "confidence": 100,
+            "reasoning": "已识别为 Cloudflare Public DNS：全球任播部署，地理/威胁数据无法归因到单一节点，已屏蔽误导性标签。"
+          },
+          "geo_sources": [
+            {
+              "src": "g1",
+              "country": "United States",
+              "country_code": "us",
+              "region": "California",
+              "city": "San Francisco",
+              "lat": null,
+              "lon": null
+            },
+            {
+              "src": "g3",
+              "country": "Canada",
+              "country_code": "ca",
+              "region": "Quebec",
+              "city": "Montreal",
+              "lat": 45.5019,
+              "lon": -73.5674
+            },
+            {
+              "src": "g7",
+              "country": "Canada",
+              "country_code": "ca",
+              "region": "Quebec",
+              "city": "Montreal",
+              "lat": 45.5019,
+              "lon": -73.5674
+            }
+          ],
+          "intelligence": {
+            "threats": [],
+            "abuser_level": "safe",
+            "abuser_score_raw": "",
+            "rep_threat": null
+          },
+          "vpn_trace": null,
+          "related_domains": [
+            {
+              "domain": "one.one.one.one",
+              "via": "reverse DNS"
+            },
+            {
+              "domain": "one.one",
+              "via": "reverse DNS (root)"
+            },
+            {
+              "domain": "3dfocus.org",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "home.bln.private.thephasdin.net",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "1dot1dot1dot1.cloudflare-dns.com",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "7xo.de",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "zzz.yt",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "home.lorenkirkby.com",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "flowricbas.com",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "radio.typeq.org",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "eavictor.com",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "bubieyehyeh.dynu.net",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "flintstone1409.com",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "antyllus.duckdns.org",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "kucova-kbt.cz",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "one.one.one.one.amir.ovh",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "ecuasel.synology.me",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "ns2.agape.tjcgg.org",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "mx5.providus.rs",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "trippadvice.com",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "ventrs.com",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "progdepot.com",
+              "via": "rapiddns reverse-IP"
+            },
+            {
+              "domain": "estebiencosmetic.com",
+              "via": "rapiddns reverse-IP"
+            }
+          ],
+          "is_public_service": true,
+          "public_service": {
+            "service": "Cloudflare Public DNS",
+            "operator": "Cloudflare",
+            "service_type": "anycast_dns",
+            "note": "全球任播部署（IPv6）",
+            "ip": "2606:4700:4700::1111"
+          },
+          "location_history": [],
+          "asn_history": [],
+          "company_history": [],
+          "dc_neighbors": [],
+          "registered_country_code": "us",
+          "registered_country": "United States",
+          "isp": "Cloudflare, Inc."
+        },
+        "updatedAt": "2026-12-03T16:22:24.899Z"
+      },
+      "iplocate": {
+        "ok": true,
+        "status": 200,
+        "ms": 39,
+        "data": {
+          "ip": "2606:4700:4700:0000:0000:0000:0000:1111",
+          "country": "United States",
+          "country_code": "US",
+          "is_eu": false,
+          "city": "New York City",
+          "continent": "North America",
+          "latitude": 40.71427,
+          "longitude": -74.00597,
+          "time_zone": "America/New_York",
+          "postal_code": "14592",
+          "subdivision": "New York",
+          "currency_code": "USD",
+          "calling_code": "1",
+          "is_anycast": true,
+          "is_satellite": false,
+          "asn": {
+            "asn": "AS13335",
+            "route": "2606:4700:4700::/48",
+            "netname": "CLOUDFLARENET",
+            "name": "Cloudflare, Inc.",
+            "country_code": "US",
+            "domain": "cloudflare.com",
+            "type": "hosting",
+            "rir": "ARIN"
+          },
+          "privacy": {
+            "is_abuser": false,
+            "is_anonymous": false,
+            "is_bogon": false,
+            "is_hosting": true,
+            "is_icloud_relay": false,
+            "is_proxy": false,
+            "is_tor": false,
+            "is_vpn": false
+          },
+          "hosting": {
+            "provider": "Cloudflare",
+            "domain": "cloudflare.com",
+            "network": "2606:4700::/32"
+          },
+          "company": {
+            "name": "Cloudflare, Inc.",
+            "domain": "cloudflare.com",
+            "country_code": "US",
+            "type": "hosting"
+          },
+          "abuse": {
+            "address": "101 Townsend Street, San Francisco, CA, 94107, US",
+            "country_code": "US",
+            "email": "abuse@cloudflare.com",
+            "name": "Cloudflare, Inc.",
+            "network": "2606:4700:: - 2606:4700:ffff:ffff:ffff:ffff:ffff:ffff",
+            "phone": "+1-650-319-8930"
+          }
+        },
+        "updatedAt": "2026-12-03T16:22:24.899Z"
+      }
+    },
+    "seen": 0,
+    "radar": {
+      "ok": true,
+      "v": 2,
+      "asn": 13335,
+      "category": "HOSTING_CLOUD_CONTENT",
+      "estimatedUsers": 30292599,
+      "confidenceLevel": 0,
+      "bgp": {
+        "prefixes": 5918,
+        "prefixesV4": 2734,
+        "prefixesV6": 3184,
+        "routesValid": 5615,
+        "routesInvalid": 23,
+        "routesUnknown": 280,
+        "routesTotal": 5918,
+        "rpkiValidRatio": 0.949,
+        "hijacks28d": 4
+      }
+    }
+  },
+  "lists": {
+    "ok": true,
+    "hits": [
+      {
+        "id": "firehol1",
+        "name": "FireHOL Level 1",
+        "kind": "attack",
+        "status": "skip",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": ""
+      },
+      {
+        "id": "firehol2",
+        "name": "FireHOL Level 2",
+        "kind": "attack",
+        "status": "skip",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": ""
+      },
+      {
+        "id": "firehol3",
+        "name": "FireHOL Level 3",
+        "kind": "attack",
+        "status": "skip",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": ""
+      },
+      {
+        "id": "blocklistde",
+        "name": "blocklist.de",
+        "kind": "attack",
+        "status": "skip",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": ""
+      },
+      {
+        "id": "greensnow",
+        "name": "GreenSnow",
+        "kind": "attack",
+        "status": "skip",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": ""
+      },
+      {
+        "id": "cybercrime",
+        "name": "CyberCrime C&C",
+        "kind": "attack",
+        "status": "skip",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": ""
+      },
+      {
+        "id": "sfs7d",
+        "name": "StopForumSpam 7d",
+        "kind": "spam",
+        "status": "skip",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": ""
+      },
+      {
+        "id": "dshield",
+        "name": "DShield 7d",
+        "kind": "attack",
+        "status": "skip",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": ""
+      },
+      {
+        "id": "ipsum3",
+        "name": "IPsum ≥3",
+        "kind": "attack",
+        "status": "skip",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": ""
+      },
+      {
+        "id": "etcompromised",
+        "name": "ET Compromised",
+        "kind": "attack",
+        "status": "skip",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": ""
+      },
+      {
+        "id": "ciarmy",
+        "name": "CINS Army",
+        "kind": "attack",
+        "status": "skip",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": ""
+      },
+      {
+        "id": "botscout",
+        "name": "BotScout 7d",
+        "kind": "spam",
+        "status": "skip",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": ""
+      },
+      {
+        "id": "socksproxy",
+        "name": "Socks Proxy 7d",
+        "kind": "proxy",
+        "status": "skip",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": ""
+      },
+      {
+        "id": "sslproxy",
+        "name": "SSL Proxy 7d",
+        "kind": "proxy",
+        "status": "skip",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": ""
+      },
+      {
+        "id": "torexit",
+        "name": "Tor Exits",
+        "kind": "tor",
+        "status": "skip",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": ""
+      },
+      {
+        "id": "x4bdc",
+        "name": "X4BNet Datacenter",
+        "kind": "datacenter",
+        "status": "skip",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": ""
+      },
+      {
+        "id": "x4bvpn",
+        "name": "X4BNet VPN",
+        "kind": "vpn",
+        "status": "skip",
+        "match": "",
+        "neighbours": [],
+        "whole": false,
+        "prefix": ""
+      }
+    ],
+    "asnReputation": {
+      "size": 1463040,
+      "listed": 142,
+      "per10k": 0.97,
+      "baseline": 0.137,
+      "ratio": 7.1
+    }
+  }
+}

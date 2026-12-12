@@ -58,7 +58,7 @@ docker compose logs -f group-ai-bot
 - `edit 修改要求` 或 `/edit 修改要求`：修改被回复的图片；也支持上传图片并在 caption 写改图要求
 - `/av 番号`（例如 `/av ABP-001`）：通过 R18.dev 查询封面；到全局清理 TTL 后删除命令与封面结果
 - 回复一张图片后发送 `/av`，或发送图片时在 caption 写 `/av`：通过 AVScan 检索番号；到全局清理 TTL 后删除源图、命令与结果
-- `/ip <IP>`：通过 [IPQuery（ipqry.com）](https://ipqry.com) 查询 IPv4 或 IPv6，展示归属地、ASN、运营商、风险信号及 DNS 黑名单命中情况。机器人不自行计算纯净度分数。
+- `/ip <IP>`：通过 [IPQuery（ipqry.com）](https://ipqry.com) 查询 IPv4 或 IPv6，按官网评分规则展示纯净度（满分 100）和等级，以及归属地、ASN、运营商、风险信号和 DNS 黑名单命中情况。
 - `/price <模型ID>`（例如 `/price gpt-4.1` 或 `/price openai/gpt-4.1`）：通过 models.dev 查询美元／百万 tokens 价格，展示已收录的缓存价和上下文阶梯价；优先原厂渠道，歧义时提示指定渠道/模型ID。沿用 `MODELS_DEV_CACHE_TTL` 缓存（默认 3600 秒），命令和回复按全局 TTL 自动清理；缺失价格不补零。原 `/status` 命令已移除。
 - `/new` 清空你在当前聊天的上下文记忆
 - `/new_group` 清空本群的群聊记忆（仅超管）

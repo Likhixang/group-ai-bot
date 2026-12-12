@@ -6438,14 +6438,14 @@ async def ip_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         )
         return
 
-    geo, analysis = await lookup_ip(ip)
+    geo, analysis, purity = await lookup_ip(ip)
     if not geo and not analysis:
         await _reply_and_cleanup(
             msg, context, "ipqry.com 暂时无法查询这个地址，请稍后再试。", NOTICE_DELETE_TTL,
         )
         return
     await _reply_and_cleanup(
-        msg, context, format_ip_report(ip, geo, analysis), NOTICE_DELETE_TTL,
+        msg, context, format_ip_report(ip, geo, analysis, purity), NOTICE_DELETE_TTL,
         parse_mode=ParseMode.HTML, disable_web_page_preview=True,
     )
 

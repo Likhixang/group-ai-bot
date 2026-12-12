@@ -1,7 +1,9 @@
 """Offline contract tests for the documented IPQuery endpoints."""
 
 import asyncio
+import json
 from functools import partial
+from pathlib import Path
 
 import httpx
 import pytest
@@ -35,6 +37,7 @@ def _mock_requests(monkeypatch, handler):
 
 def test_lookup_requests_only_ipquery_and_accepts_equivalent_ipv6(monkeypatch):
     seen = set()
+    fixture = json.loads((Path(__file__).parent / "fixtures" / "ipqry" / "ipv6.json").read_text())
 
     def respond(request):
         assert request.method == "GET"
@@ -43,15 +46,19 @@ def test_lookup_requests_only_ipquery_and_accepts_equivalent_ipv6(monkeypatch):
         seen.add(request.url.path)
         if request.url.path == "/analysis":
             assert request.url.params == httpx.QueryParams(ip=IP)
-            return httpx.Response(200, json={"ok": True, "ip": EXPANDED_IP})
+            return httpx.Response(200, json={**fixture["report"], "ip": EXPANDED_IP})
+        if request.url.path == "/lists":
+            assert request.url.params == httpx.QueryParams(ip=IP, asn="13335")
+            return httpx.Response(200, json=fixture["lists"])
         assert request.url.path == f"/geo/{IP}"
         assert request.url.params == httpx.QueryParams(lang="zh-CN")
         return httpx.Response(200, json={"status": "success", "query": IP, "country": "加拿大"})
 
     _mock_requests(monkeypatch, respond)
-    geo, analysis = asyncio.run(ipcheck.lookup_ip(f"[{EXPANDED_IP}]"))
-    assert seen == {"/analysis", f"/geo/{IP}"}
+    geo, analysis, purity = asyncio.run(ipcheck.lookup_ip(f"[{EXPANDED_IP}]"))
+    assert seen == {"/analysis", "/lists", f"/geo/{IP}"}
     assert geo["country"] == "加拿大" and analysis["ip"] == EXPANDED_IP
+    assert purity == (63, "C")
 
 
 @pytest.mark.parametrize("failed", ["geo", "analysis"])
@@ -59,6 +66,8 @@ def test_lookup_requests_only_ipquery_and_accepts_equivalent_ipv6(monkeypatch):
 def test_failed_endpoint_keeps_other_result(monkeypatch, failed, error):
     def respond(request):
         path = request.url.path.split("/")[1]
+        if path == "lists":
+            return httpx.Response(200, json={"ok": True, "hits": []})
         if failed == path:
             if error == "status":
                 return httpx.Response(429, json={"error": "limited"})
@@ -74,9 +83,10 @@ def test_failed_endpoint_keeps_other_result(monkeypatch, failed, error):
         return httpx.Response(200, json={"ok": True, "status": "success", "ip": IP, "query": IP})
 
     _mock_requests(monkeypatch, respond)
-    geo, analysis = asyncio.run(ipcheck.lookup_ip(IP))
+    geo, analysis, purity = asyncio.run(ipcheck.lookup_ip(IP))
     assert bool(geo) == (failed != "geo")
     assert bool(analysis) == (failed != "analysis")
+    assert purity is None
 
 
 def test_report_escapes_fields_and_counts_only_known_results():
@@ -87,7 +97,8 @@ def test_report_escapes_fields_and_counts_only_known_results():
         "c": {"status": "error", "flags": {"proxy": True}},
         "d": {"status": "success", "flags": {"hosting": "true", "abuser": 0}},
     }, "dnsbl": [{"status": "listed"}, {"status": "clean"}, {"status": "fail"}, None]}
-    report = ipcheck.format_report(IP, geo, analysis)
+    report = ipcheck.format_report(IP, geo, analysis, (63, "C"))
+    assert "纯净度：<b>63/100</b> · C 级" in report
     assert "归属地：中国 · 上海\n" in report
     assert "网络：AS13335 · &lt;b&gt;&amp;" in report
     assert "代理 1/2 · VPN 0/1 · Tor 未知 · 机房 未知 · 滥用 未知" in report
@@ -102,3 +113,22 @@ def test_report_distinguishes_missing_analysis_and_missing_flags():
     assert "DNS 黑名单：暂无数据" in report
     assert "代理 未知" in report
     assert "风险分析暂不可用" in ipcheck.format_report("8.8.8.8", {"country": "美国"}, {})
+
+
+def test_ipv4_purity_matches_ipquery_snapshot():
+    fixture = json.loads((Path(__file__).parent / "fixtures" / "ipqry" / "ipv4.json").read_text())
+    assert ipcheck._score(fixture["report"], fixture["lists"]) == (49, "D")
+    assert ipcheck._score(fixture["report"], {}) is None
+    assert ipcheck._score({"ok": True, "ip": "8.8.8.8"}, fixture["lists"]) is None
+
+
+def test_unavailable_lists_preserves_other_results(monkeypatch):
+    def respond(request):
+        if request.url.path == "/lists":
+            return httpx.Response(503)
+        return httpx.Response(200, json={"ok": True, "status": "success", "ip": IP, "query": IP})
+
+    _mock_requests(monkeypatch, respond)
+    geo, analysis, purity = asyncio.run(ipcheck.lookup_ip(IP))
+    assert geo and analysis and purity is None
+    assert "纯净度：暂不可用" in ipcheck.format_report(IP, geo, analysis, purity)
