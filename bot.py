@@ -38,8 +38,7 @@ from telegram.ext import (
     filters,
 )
 
-from ipcheck import is_valid_ip
-from iphealth import check_all as check_ips, format_report as format_ip_report
+from ipcheck import format_report as format_ip_report, lookup_ip, parse_ip
 
 logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
@@ -64,7 +63,7 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip()
 LUNA_MODEL = os.getenv("LUNA_MODEL", "gpt-6-luna").strip()
 IMAGE_MODEL = os.getenv("IMAGE_MODEL", "gpt-image-2").strip()
 IMAGE_EDIT_MODEL = os.getenv("IMAGE_EDIT_MODEL", IMAGE_MODEL).strip()
-QWEN_IMAGE_MODEL = os.getenv("QWEN_IMAGE_MODEL", "qwen-image").strip()
+
 # --- 图片生成 (AxonHub /v1/images/generations，OpenAI 兼容) ---
 # 文生图：POST {AI_BASE_URL}/images/generations
 # 图生图：同端点，附 image 字段（base64）
@@ -349,9 +348,7 @@ def _is_private_super_admin(chat, uid) -> bool:
 
 
 def _not_allowed_usage_text() -> str:
-    return (
-        "🚫 该机器人仅允许在指定话题使用。"
-    )
+    return "请到指定的群组话题使用机器人。"
 
 
 def _now_pin_tz() -> datetime:
@@ -871,11 +868,7 @@ def _image_request_command(raw_text: str) -> str:
 
 
 def _is_image_generation_request(raw_text: str) -> bool:
-    return _image_request_command(raw_text) in {"img", "qimg"}
-
-
-def _is_qwen_image_generation_request(raw_text: str) -> bool:
-    return _image_request_command(raw_text) == "qimg"
+    return _image_request_command(raw_text) == "img"
 
 
 def _is_image_edit_request(raw_text: str) -> bool:
@@ -885,9 +878,9 @@ def _is_image_edit_request(raw_text: str) -> bool:
 
 def _clean_image_prompt(raw_text: str) -> str:
     text = (raw_text or "").strip()
-    if _image_request_command(text) in {"img", "qimg", "edit"}:
+    if _image_request_command(text) in {"img", "edit"}:
         return text.partition(" ")[2].strip()
-    return text.strip()
+    return text
 
 
 def _message_image_target(msg) -> Optional[str]:
@@ -3651,7 +3644,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             return
     await _reply_text_and_track(
         msg,
-        "已上线。发送：ds / gm + 空格 + 问题；img / qimg + 提示词生成图片；回复图片用 edit + 要求改图；/av 番号查封面，回复图片发 /av 或图片 caption 写 /av 可检索番号。"
+        "对话：/ds、/gm 或 /ln 后加问题。\n"
+        "画图：/img 提示词；改图：回复图片发 /edit 修改要求。\n"
+        "查封面用 /av 番号；查番号可回复图片发 /av，或在图片说明里写 /av。\n"
+        "更多命令见 /help。",
     )
 
 
@@ -3669,36 +3665,38 @@ async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             await _reply_not_allowed_and_cleanup(msg, context)
             return
     reply = await _reply_text_and_track(
-            msg,
-            "用法:\n"
-            f"/ds 或 ds 你的问题 — 对话 ({DS_MODEL})\n"
-            f"/gm 或 gm 你的问题 — 对话 ({GEMINI_MODEL})\n"
-            f"/ln 或 ln 你的问题 — 对话 ({LUNA_MODEL})\n"
-            "/img 或 img 提示词 — 生成图片\n"
-            "/qimg 或 qimg 提示词 — Qwen生成图片（30秒后自动删除）\n"
-            "/edit 或 edit 要求 — 回复图片改图（或上传图+写 caption）\n"
-            "/av 番号 — 查询封面（Fourhoi → R18.dev）；回复图片发 /av，或图片 caption 写 /av 检索番号（AVScan）\n"
-            "直接回复文字继续聊 | 回复图片则改图\n"
-            "/ip IP地址 — 双源查 IP 纯净度（ipbot.net + ipok.io）\n"
-            "/dc — 查询 Telegram 账号所在 DC（回复他人消息可查对方）\n"
-            "/whois 域名 — 查域名 WHOIS 信息（注册商/时间/NS/状态）\n"
-            "/ping 域名 — 从全球节点测延迟（支持指定 DNS/地区）\n"
-            "/http URL — 从全球节点 HTTP 测速（支持指定地区）\n"
-            "/context 模型名 — 查询 OpenRouter/models.dev 上的上下文长度\n"
-            "/price 模型ID — 查询 models.dev 模型价格（USD / 百万 tokens）\n"
-            "/new — 清空你在此聊天的记忆\n"
-            "/clear — 删除你与 AI 的对话消息\n"
-            "/force_new — 强制清空本群所有人上下文（仅超管）\n"
-            "/force_clear — 强制删除全群与 AI 的对话消息（仅超管）\n"
-            "/stop — 停止自己正在思考中的 AI 会话\n"
-            "/force_stop — 强制终止所有正在思考的会话（仅超管）\n"
-            "/ban [分钟] [用户ID] — soft ban（删发言，不改权限；默认永久，仅超管）\n"
-            "/allow [用户ID] — 解除 soft ban；空发则全群解禁（仅超管）\n"
-            "/pin 内容 — 更新每日置顶（仅超管）\n"
-            "/unpin — 取消置顶（仅超管）\n"
-            "/reset — 查询上次重置和下次预计重置（30秒后自动删除）\n"
-            "/start — 启动说明"
-        )
+        msg,
+        "对话与图片\n"
+        f"/ds 问题（{DS_MODEL}）\n"
+        f"/gm 问题（{GEMINI_MODEL}）\n"
+        f"/ln 问题（{LUNA_MODEL}）\n"
+        "/img 提示词 — 画图\n"
+        "/edit 修改要求 — 回复图片，或写在上传图片的说明里\n"
+        "以上命令可省略 /。回复机器人的文字继续聊，回复它的图片可直接改图。\n"
+        "/new — 清空你在当前聊天的记忆\n"
+        "/clear — 删除你与 AI 的对话消息并清空记忆\n"
+        "/stop — 停止你正在进行的 AI 请求\n\n"
+        "查询工具\n"
+        "/av 番号 — 查封面（Fourhoi → R18.dev）；/av 演员名 — 查热门作品\n"
+        "回复图片发 /av，或在图片说明里写 /av，用 AVScan 查番号。\n"
+        "/ip IP地址 — 查 IP 纯净度（ipqry.com）\n"
+        "/dc — 查 Telegram 账号的 DC；回复他人的消息可查对方\n"
+        "/whois 域名 — 查 WHOIS 信息\n"
+        "/ping 域名 — 测延迟（可指定 DNS 或地区）\n"
+        "/http URL — 测 HTTP 耗时（可指定地区）\n"
+        "/context 模型名 — 查上下文长度（OpenRouter / models.dev）\n"
+        "/price 模型ID — 查模型价格（models.dev，USD / 百万 tokens）\n"
+        "/reset — 查 Codex 上次重置和下次预计重置（30 秒后自动删除）\n"
+        "/start — 快速上手\n\n"
+        "管理（仅超管）\n"
+        "/force_new — 清空全群的 AI 记忆\n"
+        "/force_clear — 删除全群的 AI 对话消息并清空记忆\n"
+        "/force_stop — 停止所有正在进行的 AI 请求\n"
+        "/ban [分钟] [用户ID] — soft ban（删发言，不改权限；默认永久）\n"
+        "/allow [用户ID] — 解除 soft ban；不指定用户则全部解除\n"
+        "/pin 内容 — 更新每日置顶\n"
+        "/unpin — 取消置顶并停用每日自动置顶",
+    )
     # 30秒后自动删除 /help 命令和机器人回复
     asyncio.create_task(_auto_delete_after(msg, reply, context, delay=NOTICE_DELETE_TTL))
 
@@ -3801,9 +3799,9 @@ async def context_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
             msg,
             context,
             (
-                "😵 OpenRouter 和 models.dev 暂时都没响应，稍后再试试吧。"
+                "OpenRouter 和 models.dev 暂时无法查询，请稍后再试。"
                 if openrouter_error is not None
-                else "😵 models.dev 暂时没响应，稍后再试试吧。"
+                else "models.dev 暂时无法查询，请稍后再试。"
             ),
             NOTICE_DELETE_TTL,
         )
@@ -4018,9 +4016,9 @@ async def new_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         removed = _clear_memory(key)
     logger.info("new_cmd removed=%s", removed)
     if removed > 0:
-        await _reply_and_cleanup(msg, context, "已清空你的上下文记忆。", NOTICE_DELETE_TTL)
+        await _reply_and_cleanup(msg, context, "已清空你在当前聊天的记忆。", NOTICE_DELETE_TTL)
     else:
-        await _reply_and_cleanup(msg, context, "你当前没有可清空的上下文记忆。", NOTICE_DELETE_TTL)
+        await _reply_and_cleanup(msg, context, "当前聊天没有你的 AI 记忆。", NOTICE_DELETE_TTL)
 
 
 async def clear_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -4096,13 +4094,13 @@ async def force_new_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         return
     uid = msg.from_user.id if msg.from_user else None
     if uid != SUPER_ADMIN_ID:
-        await _reply_and_cleanup(msg, context, "⛔ 无权限触发 /force_new。", NOTICE_DELETE_TTL)
+        await _reply_and_cleanup(msg, context, "仅超管可用 /force_new。", NOTICE_DELETE_TTL)
         return
 
     removed = _clear_chat_memory(chat.id)
     logger.info("force_new_cmd chat_id=%s removed=%s", chat.id, removed)
     if removed > 0:
-        await _reply_and_cleanup(msg, context, f"💥 已强制清空本群所有用户上下文（共 {removed} 条记忆）。", NOTICE_DELETE_TTL)
+        await _reply_and_cleanup(msg, context, f"已清空全群的 AI 记忆（共 {removed} 条）。", NOTICE_DELETE_TTL)
     else:
         await _reply_and_cleanup(msg, context, "当前群没有可清空的记忆。", NOTICE_DELETE_TTL)
 
@@ -4115,7 +4113,7 @@ async def force_clear_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         return
     uid = msg.from_user.id if msg.from_user else None
     if uid != SUPER_ADMIN_ID:
-        await _reply_and_cleanup(msg, context, "⛔ 无权限触发 /force_clear。", NOTICE_DELETE_TTL)
+        await _reply_and_cleanup(msg, context, "仅超管可用 /force_clear。", NOTICE_DELETE_TTL)
         return
 
     links = _load_chat_message_links(chat.id)
@@ -4165,7 +4163,7 @@ async def pin_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         if uid != SUPER_ADMIN_ID:
             return
     if uid != SUPER_ADMIN_ID:
-        await _reply_and_cleanup(msg, context, "⛔ 无权限触发 /pin。", NOTICE_DELETE_TTL)
+        await _reply_and_cleanup(msg, context, "仅超管可用 /pin。", NOTICE_DELETE_TTL)
         return
 
     # Preferred path: reply to a message (with native Telegram formatting) and
@@ -4236,13 +4234,13 @@ async def unpin_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if uid != SUPER_ADMIN_ID:
         if chat.type == ChatType.PRIVATE:
             return
-        await _reply_and_cleanup(msg, context, "⛔ 无权限触发 /unpin。", NOTICE_DELETE_TTL)
+        await _reply_and_cleanup(msg, context, "仅超管可用 /unpin。", NOTICE_DELETE_TTL)
         return
 
     current = _load_managed_pin(PIN_TARGET_CHAT_ID, PIN_TARGET_TOPIC_ID)
     if not current or current.get("disabled"):
         await _reply_and_cleanup(
-            msg, context, "✅ 已处于未置顶状态，无需重复操作。", NOTICE_DELETE_TTL
+            msg, context, "当前没有每日置顶。", NOTICE_DELETE_TTL
         )
         return
 
@@ -4365,7 +4363,7 @@ async def _av_cover_cmd(
         return
 
     try:
-        status = await _reply_text_and_track(msg, "🖼 正在查询封面...")
+        status = await _reply_text_and_track(msg, "正在查封面…")
     except Exception:
         logger.exception("cover status reply failed: chat=%s msg=%s", chat.id, msg.message_id)
         _schedule_av_cleanup(context, chat.id, msg)
@@ -4496,7 +4494,7 @@ async def _av_actor_cmd(
         return
 
     try:
-        status = await _reply_text_and_track(msg, "🎬 正在查询演员作品...")
+        status = await _reply_text_and_track(msg, "正在查演员作品…")
     except Exception:
         logger.exception("actor status reply failed: chat=%s msg=%s", chat.id, msg.message_id)
         _schedule_av_cleanup(context, chat.id, msg)
@@ -4597,7 +4595,7 @@ async def av_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         return
 
     try:
-        status = await _reply_text_and_track(msg, "🔎 AVScan 检索中...")
+        status = await _reply_text_and_track(msg, "AVScan 正在查番号…")
     except Exception:
         logger.exception("avscan status reply failed: chat=%s msg=%s", chat.id, msg.message_id)
         _schedule_av_cleanup(context, chat.id, source_message, msg)
@@ -4705,7 +4703,6 @@ async def on_image_request(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     override_text = context.user_data.pop("_image_prefix_text", None) if context.user_data is not None else None
     raw_text = override_text or _message_prompt_text(msg)
     is_generation = _is_image_generation_request(raw_text)
-    is_qwen_generation = _is_qwen_image_generation_request(raw_text)
     is_edit = _is_image_edit_request(raw_text)
     reply_image_file_id = _reply_image_target(msg)
     if is_edit and not reply_image_file_id:
@@ -4720,7 +4717,7 @@ async def on_image_request(update: Update, context: ContextTypes.DEFAULT_TYPE) -
                 await _reply_not_allowed_and_cleanup(msg, context)
             return
 
-    if not (is_generation or is_edit or reply_image_file_id or (own_image_file_id and is_edit)):
+    if not (is_generation or is_edit or reply_image_file_id):
         # Forward text AI prefixes + photo to text conversation
         raw_lower = raw_text.strip().lower()
         if (
@@ -4741,10 +4738,8 @@ async def on_image_request(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 
     prompt = _clean_image_prompt(raw_text)
     if not prompt:
-        await _reply_text_and_track(msg, "请写清楚要画什么，或要怎么改图。")
+        await _reply_text_and_track(msg, "请写下要画什么。" if is_generation else "请写下要怎么改图。")
         return
-
-    image_prompt = prompt
 
     edit_file_id = None
     if is_edit:
@@ -4753,29 +4748,24 @@ async def on_image_request(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         edit_file_id = reply_image_file_id
 
     if is_edit and not edit_file_id:
-        await _reply_text_and_track(msg, "请回复一张图片，或上传图片并在 caption 里写 /edit 修改要求。")
+        await _reply_text_and_track(msg, "回复图片发 /edit 修改要求，或把命令写在上传图片的说明里。")
         return
 
-    status = await _reply_text_and_track(msg, "改图中..." if edit_file_id else "画图中...")
+    status = await _reply_text_and_track(msg, "正在改图…" if edit_file_id else "正在画图…")
     try:
         if edit_file_id:
             source_bytes = await _download_telegram_file(context, edit_file_id)
-            final_prompt = await _expand_image_edit_prompt(image_prompt)
+            final_prompt = await _expand_image_edit_prompt(prompt)
             image_bytes = await _edit_image(final_prompt, source_bytes)
             model_name = IMAGE_EDIT_MODEL
-        elif is_qwen_generation:
-            # /qimg 命令：直接使用用户提示词，调用 qwen-image
-            final_prompt = image_prompt
-            image_bytes = await _generate_image(final_prompt, model=QWEN_IMAGE_MODEL)
-            model_name = QWEN_IMAGE_MODEL
         else:
             # /img 命令：直接使用用户提示词（不经过 luna 改写）
-            final_prompt = image_prompt
-            reference_bytes = await _find_reference_image(image_prompt)
+            final_prompt = prompt
+            reference_bytes = await _find_reference_image(prompt)
             if reference_bytes:
                 logger.info(
                     "image_reference_used: prompt=%r bytes=%s",
-                    image_prompt[:100],
+                    prompt[:100],
                     len(reference_bytes),
                 )
                 image_bytes = await _generate_image_with_reference(
@@ -4785,10 +4775,10 @@ async def on_image_request(update: Update, context: ContextTypes.DEFAULT_TYPE) -
                 image_bytes = await _generate_image(final_prompt, model=IMAGE_MODEL)
             model_name = IMAGE_MODEL
         caption = (
-            f"<blockquote>模型: {escape(model_name)}</blockquote>\n"
-            f"<blockquote>提示词: {escape(final_prompt[:850])}</blockquote>"
+            f"<blockquote>模型：{escape(model_name)}</blockquote>\n"
+            f"<blockquote>提示词：{escape(final_prompt[:850])}</blockquote>"
         )
-        sent = await msg.reply_photo(
+        await msg.reply_photo(
             photo=_photo_file(image_bytes),
             caption=caption,
             parse_mode=ParseMode.HTML,
@@ -4797,9 +4787,7 @@ async def on_image_request(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             await context.bot.delete_message(chat_id=status.chat_id, message_id=status.message_id)
         except Exception:
             pass
-        if is_qwen_generation:
-            cleanup_task = getattr(getattr(context, "application", None), "create_task", asyncio.create_task)
-            cleanup_task(_auto_delete_after(msg, sent, context, delay=NOTICE_DELETE_TTL))
+
         logger.info(
             "image_response_complete: chat=%s msg=%s mode=%s model=%s bytes=%s",
             chat.id,
@@ -4810,14 +4798,15 @@ async def on_image_request(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         )
     except Exception:
         logger.exception("image request failed")
+        failure_text = "改图失败，请稍后再试。" if edit_file_id else "画图失败，请稍后再试。"
         try:
             await context.bot.edit_message_text(
                 chat_id=status.chat_id,
                 message_id=status.message_id,
-                text="图片服务暂时不可用，请稍后再试。",
+                text=failure_text,
             )
         except Exception:
-            await _reply_text_and_track(msg, "图片服务暂时不可用，请稍后再试。")
+            await _reply_text_and_track(msg, failure_text)
 
 
 async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -4875,7 +4864,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     global _ACTIVE_DS
     async with _ACTIVE_DS_LOCK:
         if _ACTIVE_DS >= MAX_CONCURRENT_DS:
-            await _reply_text_and_track(msg, "🔄 当前请求过多，请稍后重试。")
+            await _reply_text_and_track(msg, "请求太多，请稍后再试。")
             return
         _ACTIVE_DS += 1
     current_task = asyncio.current_task() or None
@@ -4903,7 +4892,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     user_prompt = _clean_prompt(_msg_text)
     if not user_prompt:
-        await _reply_text_and_track(msg, "请给我一个具体问题。")
+        await _reply_text_and_track(msg, "请写下你的问题。")
         if current_task:
             _ACTIVE_AI_TASKS.discard(current_task)
             _ACTIVE_USER_TASKS.get(msg.from_user.id if msg.from_user else 0, set()).discard(current_task)
@@ -4914,7 +4903,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     reply = await _reply_text_and_track(
         msg,
-        _render_quote_text("思考中...", text_model),
+        _render_quote_text("思考中…", text_model),
         parse_mode=ParseMode.HTML,
         disable_web_page_preview=True,
     )
@@ -4945,7 +4934,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
                 context,
                 chat_id=reply.chat_id,
                 message_id=reply.message_id,
-                text=_render_quote_text("联网搜索中...", text_model),
+                text=_render_quote_text("正在联网搜索…", text_model),
                 parse_mode=ParseMode.HTML,
                 disable_web_page_preview=True,
             )
@@ -5051,7 +5040,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     answer_text = full_text
     final_visible_source, _inline_reasoning = _split_visible_and_reasoning(answer_text)
     final_visible = _format_visible_text(final_visible_source).strip()
-    final_text = final_visible or "我暂时没有生成到有效内容，请再试一次。"
+    final_text = final_visible or "没有生成回复，请再试一次。"
     logger.info(
         "text_response_complete: model=%s content_len=%s reasoning_len=%s",
         text_model,
@@ -5455,7 +5444,7 @@ async def ban_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     uid = msg.from_user.id if msg.from_user else None
     if uid != SUPER_ADMIN_ID:
         await _reply_and_cleanup(
-            msg, context, "⛔ 无权限触发 /ban，仅超管可用。", SOFT_BAN_NOTICE_TTL
+            msg, context, "仅超管可用 /ban。", SOFT_BAN_NOTICE_TTL
         )
         return
 
@@ -5592,7 +5581,7 @@ async def allow_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     uid = msg.from_user.id if msg.from_user else None
     if uid != SUPER_ADMIN_ID:
         await _reply_and_cleanup(
-            msg, context, "⛔ 无权限触发 /allow，仅超管可用。", SOFT_BAN_NOTICE_TTL
+            msg, context, "仅超管可用 /allow。", SOFT_BAN_NOTICE_TTL
         )
         return
 
@@ -5715,7 +5704,7 @@ async def allow_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     sent = await _reply_text_and_track(
         msg,
-        f"🔈 已解除 {target_mention} 的 soft ban，请谨言慎行！",
+        f"🔈 已解除 {target_mention} 的 soft ban。",
         parse_mode=ParseMode.HTML,
         disable_web_page_preview=True,
     )
@@ -5745,7 +5734,7 @@ async def stop_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     tasks = _ACTIVE_USER_TASKS.get(uid, set())
     count = len(tasks)
     if count == 0:
-        await _reply_and_cleanup(msg, context, "你当前没有正在思考中的会话。", NOTICE_DELETE_TTL)
+        await _reply_and_cleanup(msg, context, "你没有正在进行的 AI 请求。", NOTICE_DELETE_TTL)
         return
 
     for task in list(tasks):
@@ -5757,7 +5746,7 @@ async def stop_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         _ACTIVE_DS = max(0, _ACTIVE_DS - count)
 
     logger.info("stop_cmd: user=%s cancelled %s tasks", uid, count)
-    await _reply_and_cleanup(msg, context, f"🛑 已停止 {count} 个正在思考的会话。", NOTICE_DELETE_TTL)
+    await _reply_and_cleanup(msg, context, f"已停止你的 {count} 个 AI 请求。", NOTICE_DELETE_TTL)
 
 
 async def force_stop_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -5769,7 +5758,7 @@ async def force_stop_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         return
     uid = msg.from_user.id if msg.from_user else None
     if uid != SUPER_ADMIN_ID:
-        await _reply_and_cleanup(msg, context, "⛔ 无权限触发 /force_stop。", NOTICE_DELETE_TTL)
+        await _reply_and_cleanup(msg, context, "仅超管可用 /force_stop。", NOTICE_DELETE_TTL)
         return
 
     count = len(_ACTIVE_AI_TASKS)
@@ -5782,9 +5771,9 @@ async def force_stop_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
     logger.info("force_stop: cancelled %s tasks, reset _ACTIVE_DS", count)
     if count > 0:
-        await _reply_and_cleanup(msg, context, f"🛑 已强制终止 {count} 个正在思考的会话。", NOTICE_DELETE_TTL)
+        await _reply_and_cleanup(msg, context, f"已停止全部 {count} 个 AI 请求。", NOTICE_DELETE_TTL)
     else:
-        await _reply_and_cleanup(msg, context, "当前没有活跃的思考会话。", NOTICE_DELETE_TTL)
+        await _reply_and_cleanup(msg, context, "没有正在进行的 AI 请求。", NOTICE_DELETE_TTL)
 
 
 async def ping_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -5936,7 +5925,7 @@ async def ping_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             create_data = create_resp.json()
             if "id" not in create_data:
                 logger.warning("Globalping API error: body=%s response=%s", req_body, create_data)
-                await sent.edit_text(f"❌ Globalping API 错误: {create_data}")
+                await sent.edit_text("Globalping 无法启动延迟测试，请稍后再试。")
                 await _auto_delete_after(msg, sent, context)
                 return
 
@@ -6022,13 +6011,14 @@ async def ping_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
         text = "\n".join(lines)
 
-    except httpx.HTTPError as e:
-        await sent.edit_text(f"❌ 网络请求失败: {e}")
+    except httpx.HTTPError:
+        logger.exception("ping_cmd network request failed")
+        await sent.edit_text("延迟测试的网络请求失败，请稍后再试。")
         await _auto_delete_after(msg, sent, context)
         return
-    except Exception as e:
+    except Exception:
         logger.exception("ping_cmd failed")
-        await sent.edit_text(f"❌ 异常: {e}")
+        await sent.edit_text("延迟测试失败，请稍后再试。")
         await _auto_delete_after(msg, sent, context)
         return
 
@@ -6160,7 +6150,7 @@ async def http_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             create_data = create_resp.json()
             if "id" not in create_data:
                 logger.warning("Globalping HTTP error: body=%s response=%s", req_body, create_data)
-                await sent.edit_text(f"❌ Globalping API 错误: {create_data}")
+                await sent.edit_text("Globalping 无法启动 HTTP 测速，请稍后再试。")
                 await _auto_delete_after(msg, sent, context)
                 return
 
@@ -6229,13 +6219,14 @@ async def http_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
         text = "\n".join(lines)
 
-    except httpx.HTTPError as e:
-        await sent.edit_text(f"❌ 网络请求失败: {e}")
+    except httpx.HTTPError:
+        logger.exception("http_cmd network request failed")
+        await sent.edit_text("HTTP 测速的网络请求失败，请稍后再试。")
         await _auto_delete_after(msg, sent, context)
         return
-    except Exception as e:
+    except Exception:
         logger.exception("http_cmd failed")
-        await sent.edit_text(f"❌ 异常: {e}")
+        await sent.edit_text("HTTP 测速失败，请稍后再试。")
         await _auto_delete_after(msg, sent, context)
         return
 
@@ -6346,9 +6337,9 @@ async def dc_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     try:
         photos = await context.bot.get_user_profile_photos(target.id, limit=1)
-    except Exception as e:
+    except Exception:
         logger.exception("dc_cmd: get_user_profile_photos failed for %s", target.id)
-        await _reply_and_cleanup(msg, context, f"❌ 查询失败: {e}", NOTICE_DELETE_TTL)
+        await _reply_and_cleanup(msg, context, "DC 查询失败，请稍后再试。", NOTICE_DELETE_TTL)
         return
     if not photos.photos:
         # 无头像 → 依次尝试：命令回复的媒体（须为目标所发）→ 运行期被动缓存
@@ -6383,8 +6374,8 @@ async def dc_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await _reply_and_cleanup(
             msg,
             context,
-            "🔍 未找到可用于检测的公开头像或历史媒体文件。\n"
-            "请先上传任意文件/图片，然后再次发送 /dc 检测。",
+            "没找到可用于查询 DC 的公开头像或历史媒体。\n"
+            "请让待查用户先发一张图片或一个文件，再回复该消息发 /dc。",
             NOTICE_DELETE_TTL,
         )
         return
@@ -6412,7 +6403,7 @@ async def dc_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def ip_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """查 IP 纯净度（ipbot.net + ipok.io 双源）。用法：/ip <IP地址>"""
+    """通过 ipqry.com 查询 IPv4 或 IPv6。"""
     msg = update.effective_message
     chat = update.effective_chat
     if not msg or not chat:
@@ -6431,32 +6422,32 @@ async def ip_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await _reply_and_cleanup(
             msg,
             context,
-            "用法: `/ip <IP>`  — 双源查 IP 纯净度（ipbot.net + ipok.io）", NOTICE_DELETE_TTL,
-        )
-        return
-
-    ip = args[0].strip("[]")
-    if not is_valid_ip(ip):
-        await _reply_and_cleanup(
-            msg,
-            context,
-            f"❌ 无效的 IP 地址: `{ip}`", NOTICE_DELETE_TTL,
+            "查询 IP 归属地和风险信号，例如：/ip 8.8.8.8", NOTICE_DELETE_TTL,
         )
         return
 
     try:
-        # 固定双源并发查询，单源失败保留独立错误分段
-        result = await asyncio.to_thread(check_ips, ip)
-        report = format_ip_report(result)
+        ip = parse_ip(args[0]) if len(args) == 1 else None
+    except ValueError:
+        ip = None
+    if not ip:
         await _reply_and_cleanup(
             msg,
             context,
-            report, NOTICE_DELETE_TTL,
-            parse_mode=ParseMode.HTML,
+            "请输入一个有效的 IPv4 或 IPv6 地址，例如：/ip 8.8.8.8", NOTICE_DELETE_TTL,
         )
-    except Exception as e:
-        logger.exception("ip_cmd failed for %s", ip)
-        await _reply_and_cleanup(msg, context, f"❌ 检测异常: {e}", NOTICE_DELETE_TTL)
+        return
+
+    geo, analysis = await lookup_ip(ip)
+    if not geo and not analysis:
+        await _reply_and_cleanup(
+            msg, context, "ipqry.com 暂时无法查询这个地址，请稍后再试。", NOTICE_DELETE_TTL,
+        )
+        return
+    await _reply_and_cleanup(
+        msg, context, format_ip_report(ip, geo, analysis), NOTICE_DELETE_TTL,
+        parse_mode=ParseMode.HTML, disable_web_page_preview=True,
+    )
 
 
 async def whois_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -6550,10 +6541,10 @@ async def whois_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             msg, context, "\n".join(lines), NOTICE_DELETE_TTL,
             parse_mode=ParseMode.HTML,
         )
-    except Exception as e:
+    except Exception:
         logger.exception("whois_cmd failed for %s", domain)
         await _reply_and_cleanup(
-            msg, context, f"❌ WHOIS 查询异常: {escape(str(e))}", NOTICE_DELETE_TTL,
+            msg, context, "WHOIS 查询失败，请稍后再试。", NOTICE_DELETE_TTL,
             parse_mode=ParseMode.HTML,
         )
 
@@ -6568,25 +6559,24 @@ async def post_init(application: Application) -> None:
         BotCommand("gm", f"对话 ({GEMINI_MODEL})"),
         BotCommand("ln", f"对话 ({LUNA_MODEL})"),
         BotCommand("img", "生成图片"),
-        BotCommand("qimg", "Qwen生成图片"),
-        BotCommand("edit", "修改图片"),
-        BotCommand("av", "番号查 R18.dev 封面；图片检索 AVScan"),
+        BotCommand("edit", "回复图片改图"),
+        BotCommand("av", "查封面、演员作品，或用图片查番号"),
         BotCommand("help", "查看帮助"),
         BotCommand("new", "清空你在当前聊天的记忆"),
-        BotCommand("clear", "删除你与 AI 的对话消息"),
-        BotCommand("force_new", "强制清空本群所有人上下文（仅超管）"),
-        BotCommand("force_clear", "强制删除全群与 AI 的对话消息（仅超管）"),
-        BotCommand("stop", "停止自己正在思考中的 AI 会话"),
-        BotCommand("force_stop", "强制终止所有正在思考的会话（仅超管）"),
+        BotCommand("clear", "删除你与 AI 的对话消息并清空记忆"),
+        BotCommand("force_new", "清空全群的 AI 记忆（仅超管）"),
+        BotCommand("force_clear", "删除全群的 AI 对话消息并清空记忆（仅超管）"),
+        BotCommand("stop", "停止你正在进行的 AI 请求"),
+        BotCommand("force_stop", "停止所有正在进行的 AI 请求（仅超管）"),
         BotCommand("ban", "soft ban：删对方发言（默认永久，仅超管）"),
         BotCommand("allow", "解除 soft ban；空发=全解（仅超管）"),
         BotCommand("pin", "更新目标话题的每日置顶（仅超管）"),
         BotCommand("unpin", "取消置顶并停用每日自动置顶（仅超管）"),
-        BotCommand("start", "启动说明"),
-        BotCommand("ip", "双源查 IP 纯净度（ipbot.net + ipok.io）"),
+        BotCommand("start", "快速上手"),
+        BotCommand("ip", "查 IP 纯净度（ipqry.com）"),
         BotCommand("dc", "查 Telegram 账号所在 DC；回复他人消息可查对方"),
         BotCommand("whois", "查域名 WHOIS 信息"),
-        BotCommand("ping", "ping 测试域名延迟"),
+        BotCommand("ping", "从全球节点测延迟"),
         BotCommand("http", "从全球节点 HTTP 测速"),
         BotCommand("context", "查询模型上下文长度"),
         BotCommand("price", "查询模型价格（/price 模型ID）"),
@@ -6650,7 +6640,7 @@ def main() -> None:
     app.add_handler(CommandHandler("force_stop", force_stop_cmd))
     app.add_handler(CommandHandler("pin", pin_cmd))
     app.add_handler(CommandHandler("unpin", unpin_cmd))
-    app.add_handler(CommandHandler(["img", "qimg", "edit"], image_cmd))
+    app.add_handler(CommandHandler(["img", "edit"], image_cmd))
     app.add_handler(CommandHandler("av", av_cmd))
     app.add_handler(CommandHandler("ban", ban_cmd))
     app.add_handler(CommandHandler("allow", allow_cmd))

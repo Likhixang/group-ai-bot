@@ -156,7 +156,7 @@ async def test_existing_chat_and_topic_permissions_apply(monkeypatch, allowed_ch
     fetch.assert_not_awaited()
 
 
-def test_main_registers_price_and_not_status(monkeypatch):
+def test_main_registers_supported_commands(monkeypatch):
     app = Application.builder().token("12345:TEST").build()
     builder = Application.builder()
     monkeypatch.setattr(type(builder), "build", lambda self: app)
@@ -166,13 +166,15 @@ def test_main_registers_price_and_not_status(monkeypatch):
     bot.main()
     commands = {command: handler.callback for handlers in app.handlers.values() for handler in handlers if isinstance(handler, CommandHandler) for command in handler.commands}
     assert commands["price"] is bot.price_cmd
+    assert commands["img"] is commands["edit"] is bot.image_cmd
+    assert "qimg" not in commands
     assert "status" not in commands
     assert not hasattr(bot, "status_cmd")
     assert not hasattr(bot, "STATUS_API_URL")
 
 
 @pytest.mark.asyncio
-async def test_all_menus_and_help_replace_status(monkeypatch):
+async def test_all_menus_and_help_list_supported_commands(monkeypatch):
     menus = AsyncMock()
     tasks = []
     application = SimpleNamespace(
@@ -184,15 +186,37 @@ async def test_all_menus_and_help_replace_status(monkeypatch):
         coro.close()
     assert menus.await_count == 3
     for call in menus.await_args_list:
-        names = {command.command for command in call.args[0]}
-        assert "price" in names and "status" not in names
+        commands = {command.command: command.description for command in call.args[0]}
+        assert {"price", "img", "edit"} <= commands.keys()
+        assert {"status", "qimg"}.isdisjoint(commands)
+        assert commands["ip"] == "查 IP 纯净度（ipqry.com）"
     reply = AsyncMock()
     cleanup = AsyncMock()
     monkeypatch.setattr(bot, "_reply_text_and_track", reply)
     monkeypatch.setattr(bot, "_auto_delete_after", cleanup)
-    await bot.help_cmd(private_update(), SimpleNamespace())
+    update = private_update()
+    context = SimpleNamespace()
+    await bot.help_cmd(update, context)
     await asyncio.sleep(0)
     assert reply.await_args is not None
     text = reply.await_args.args[1]
     assert "/price 模型ID" in text
     assert "/status" not in text
+    assert "/img 提示词" in text and "/edit 修改要求" in text
+    assert "qimg" not in text
+    assert "/ip IP地址 — 查 IP 纯净度（ipqry.com）" in text
+    cleanup.assert_awaited_once_with(
+        update.effective_message, reply.return_value, context, delay=bot.NOTICE_DELETE_TTL,
+    )
+
+
+@pytest.mark.asyncio
+async def test_start_points_to_supported_image_commands_and_help(monkeypatch):
+    reply = AsyncMock()
+    monkeypatch.setattr(bot, "_reply_text_and_track", reply)
+    await bot.start(private_update(), SimpleNamespace())
+    reply.assert_awaited_once()
+    assert reply.await_args is not None
+    text = reply.await_args.args[1]
+    assert "/img 提示词" in text and "/edit 修改要求" in text
+    assert "/help" in text and "qimg" not in text

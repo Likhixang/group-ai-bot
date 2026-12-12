@@ -4,6 +4,9 @@ import importlib
 import os
 import sys
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
+import pytest
 
 os.environ.setdefault("TELEGRAM_BOT_TOKEN", "test-token")
 os.environ.setdefault("AI_API_KEY", "test-key")
@@ -19,8 +22,6 @@ bot = importlib.import_module("bot")
 def test_clean_image_prompt_removes_img_and_edit_prefixes():
     assert bot._clean_image_prompt("img 画一只猫") == "画一只猫"
     assert bot._clean_image_prompt("/img 画一只猫") == "画一只猫"
-    assert bot._clean_image_prompt("qimg 画一只猫") == "画一只猫"
-    assert bot._clean_image_prompt("/qimg 画一只猫") == "画一只猫"
     assert bot._clean_image_prompt("edit 改成夜景") == "改成夜景"
     assert bot._clean_image_prompt("/edit 改成夜景") == "改成夜景"
 
@@ -65,11 +66,6 @@ def test_lm_command_is_removed():
 def test_image_request_detection_handles_prefixes_and_commands():
     assert bot._is_image_generation_request("img 赛博朋克城市") is True
     assert bot._is_image_generation_request("/img 赛博朋克城市") is True
-    assert bot._is_image_generation_request("qimg 赛博朋克城市") is True
-    assert bot._is_image_generation_request("/qimg 赛博朋克城市") is True
-    assert bot._is_qwen_image_generation_request("qimg 赛博朋克城市") is True
-    assert bot._is_qwen_image_generation_request("/qimg 赛博朋克城市") is True
-    assert bot._is_qwen_image_generation_request("img 赛博朋克城市") is False
     assert bot._is_image_generation_request("ds img 赛博朋克城市") is False
     assert bot._is_image_edit_request("edit 改成水彩") is True
     assert bot._is_image_edit_request("/edit 改成水彩") is True
@@ -228,7 +224,7 @@ def test_av_cover_command_sends_jacket_and_schedules_cleanup(monkeypatch):
             raise AssertionError(f"unexpected error status: {text}")
 
     async def fake_reply_text(msg, text, **kwargs):
-        assert text == "🖼 正在查询封面..."
+        assert text == "正在查封面…"
         return Status()
 
     async def fake_lookup_fourhoi(slug):
@@ -289,7 +285,7 @@ def test_av_cover_command_falls_back_to_r18dev_when_fourhoi_misses(monkeypatch):
             raise AssertionError(f"unexpected error status: {text}")
 
     async def fake_reply_text(msg, text, **kwargs):
-        assert text == "🖼 正在查询封面..."
+        assert text == "正在查封面…"
         return Status()
 
     async def fake_lookup_fourhoi(slug):
@@ -350,7 +346,7 @@ def test_plain_av_image_caption_stays_on_avscan_path(monkeypatch):
             calls["edits"].append((text, kwargs))
 
     async def fake_reply_text(msg, text, **kwargs):
-        assert text == "🔎 AVScan 检索中..."
+        assert text == "AVScan 正在查番号…"
         return Status()
 
     async def fake_download_telegram(context, file_id, *, max_bytes):
@@ -768,149 +764,120 @@ def test_av_actor_lookup_pipeline_accepts_english_name_without_javdb(monkeypatch
     assert calls == ["Tsukasa Aoi", "tsukasa-aoi"]
 
 
-def test_img_command_uses_raw_prompt_without_luna_expansion(monkeypatch):
-    seen = []
-    cleanups = []
-
-    async def fake_find_reference(prompt):
-        return None
-
-    async def fake_generate(prompt, model=bot.IMAGE_MODEL):
-        seen.append((prompt, model))
-        return b"image-bytes"
-
-    async def fake_reply_text(msg, text, **kwargs):
-        return SimpleNamespace(chat_id=-100123, message_id=101)
-
-    sent_photo = SimpleNamespace(message_id=202, chat_id=-100123)
-
-    async def fake_reply_photo(*, photo, caption, parse_mode):
-        assert photo.read() == b"image-bytes"
-        assert "画一只猫" in caption
-        assert bot.IMAGE_MODEL in caption
-        return sent_photo
-
-    async def fake_delete_message(**kwargs):
-        return None
-
-    async def fake_auto_delete(cmd_msg, reply_msg, context, *, delay=bot.NOTICE_DELETE_TTL):
-        cleanups.append((cmd_msg, reply_msg, delay))
-
-    scheduled_tasks = []
-
-    def fake_create_task(coro):
-        scheduled_tasks.append(coro)
-        coro.close()
-
-    monkeypatch.setattr(bot, "_find_reference_image", fake_find_reference)
-    monkeypatch.setattr(bot, "_generate_image", fake_generate)
-    monkeypatch.setattr(bot, "_reply_text_and_track", fake_reply_text)
-    monkeypatch.setattr(bot, "_auto_delete_after", fake_auto_delete)
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reference", [None, b"reference-image"])
+async def test_img_command_uses_raw_prompt_with_optional_reference(monkeypatch, reference):
     monkeypatch.setattr(bot, "_is_allowed_chat", lambda chat: True)
     monkeypatch.setattr(bot, "_is_allowed_topic", lambda msg: True)
+    find_reference = AsyncMock(return_value=reference)
+    generate = AsyncMock(return_value=b"image-bytes")
+    generate_with_reference = AsyncMock(return_value=b"image-bytes")
+    status = AsyncMock(return_value=SimpleNamespace(chat_id=-100123, message_id=101))
+    monkeypatch.setattr(bot, "_find_reference_image", find_reference)
+    monkeypatch.setattr(bot, "_generate_image", generate)
+    monkeypatch.setattr(bot, "_generate_image_with_reference", generate_with_reference)
+    monkeypatch.setattr(bot, "_reply_text_and_track", status)
 
+    prompt = "画一只猫"
     msg = SimpleNamespace(
-        text="/img 画一只猫",
-        caption=None,
-        message_id=100,
-        chat_id=-100123,
-        from_user=SimpleNamespace(id=1),
-        reply_to_message=None,
-        photo=None,
-        document=None,
-        reply_photo=fake_reply_photo,
+        text=f"/img {prompt}", message_id=100, from_user=SimpleNamespace(id=1),
+        reply_to_message=None, reply_photo=AsyncMock(),
     )
-    chat = SimpleNamespace(id=-100123, type=bot.ChatType.SUPERGROUP)
+    update = SimpleNamespace(
+        effective_message=msg, effective_chat=SimpleNamespace(id=-100123, type=bot.ChatType.SUPERGROUP),
+    )
     context = SimpleNamespace(
-        user_data={},
-        bot=SimpleNamespace(delete_message=fake_delete_message),
-        application=SimpleNamespace(create_task=fake_create_task),
+        args=[prompt], user_data={}, bot=SimpleNamespace(delete_message=AsyncMock()),
+        application=SimpleNamespace(create_task=Mock()),
     )
 
-    asyncio.run(
-        bot.on_image_request(
-            SimpleNamespace(effective_message=msg, effective_chat=chat),
-            context,
-        )
-    )
+    await bot.image_cmd(update, context)
 
-    assert seen == [("画一只猫", bot.IMAGE_MODEL)]
-    # /img 保持原样，不自动删除
-    assert cleanups == []
-    assert scheduled_tasks == []
+    status.assert_awaited_once_with(msg, "正在画图…")
+    find_reference.assert_awaited_once_with(prompt)
+    if reference:
+        generate_with_reference.assert_awaited_once_with(prompt, reference, model=bot.IMAGE_MODEL)
+        generate.assert_not_awaited()
+    else:
+        generate.assert_awaited_once_with(prompt, model=bot.IMAGE_MODEL)
+        generate_with_reference.assert_not_awaited()
+    msg.reply_photo.assert_awaited_once()
+    photo_args = msg.reply_photo.await_args.kwargs
+    assert photo_args["photo"].read() == b"image-bytes"
+    assert prompt in photo_args["caption"] and bot.IMAGE_MODEL in photo_args["caption"]
+    context.bot.delete_message.assert_awaited_once_with(chat_id=-100123, message_id=101)
+    context.application.create_task.assert_not_called()
 
 
-def test_qimg_command_calls_qwen_image_with_raw_prompt_and_auto_deletes(monkeypatch):
-    seen = []
-    cleanups = []
-
-    async def fail_reference(prompt):
-        raise AssertionError("/qimg must not search for reference images")
-
-    async def fake_generate(prompt, model=bot.QWEN_IMAGE_MODEL):
-        seen.append((prompt, model))
-        return b"qwen-image-bytes"
-
-    async def fake_reply_text(msg, text, **kwargs):
-        return SimpleNamespace(chat_id=-100123, message_id=101)
-
-    sent_photo = SimpleNamespace(message_id=202, chat_id=-100123)
-
-    async def fake_reply_photo(*, photo, caption, parse_mode):
-        assert photo.read() == b"qwen-image-bytes"
-        assert "赛博朋克猫" in caption
-        assert "qwen-image" in caption
-        return sent_photo
-
-    async def fake_delete_message(**kwargs):
-        return None
-
-    async def fake_auto_delete(cmd_msg, reply_msg, context, *, delay=bot.NOTICE_DELETE_TTL):
-        cleanups.append((cmd_msg, reply_msg, delay))
-
-    scheduled_tasks = []
-
-    def fake_create_task(coro):
-        scheduled_tasks.append(coro)
-        # 实际执行协程以触发 fake_auto_delete
-        try:
-            coro.send(None)
-        except StopIteration:
-            pass
-
-    monkeypatch.setattr(bot, "_find_reference_image", fail_reference)
-    monkeypatch.setattr(bot, "_generate_image", fake_generate)
-    monkeypatch.setattr(bot, "_reply_text_and_track", fake_reply_text)
-    monkeypatch.setattr(bot, "_auto_delete_after", fake_auto_delete)
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text, caption", [("qimg 画猫", None), (None, "/qimg 画猫")])
+async def test_removed_image_prefix_no_longer_triggers_generation(monkeypatch, text, caption):
+    raw_text = text or caption
+    assert bot._clean_image_prompt(raw_text) == raw_text
+    assert not bot._is_image_generation_request(raw_text)
     monkeypatch.setattr(bot, "_is_allowed_chat", lambda chat: True)
     monkeypatch.setattr(bot, "_is_allowed_topic", lambda msg: True)
-
+    generate = AsyncMock()
+    reply = AsyncMock()
+    monkeypatch.setattr(bot, "_generate_image", generate)
+    monkeypatch.setattr(bot, "_reply_text_and_track", reply)
     msg = SimpleNamespace(
-        text="/qimg 赛博朋克猫",
-        caption=None,
-        message_id=100,
-        chat_id=-100123,
-        from_user=SimpleNamespace(id=1),
-        reply_to_message=None,
-        photo=None,
-        document=None,
-        reply_photo=fake_reply_photo,
+        text=text, caption=caption, from_user=SimpleNamespace(id=1),
+        reply_to_message=None, photo=[SimpleNamespace(file_id="source")] if caption else None,
     )
-    chat = SimpleNamespace(id=-100123, type=bot.ChatType.SUPERGROUP)
+    update = SimpleNamespace(effective_message=msg, effective_chat=SimpleNamespace(type=bot.ChatType.SUPERGROUP))
+
+    await bot.on_image_request(update, SimpleNamespace(user_data={}))
+
+    generate.assert_not_awaited()
+    reply.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("via_caption", [False, True])
+async def test_edit_accepts_reply_or_caption_and_only_deletes_status(monkeypatch, via_caption):
+    monkeypatch.setattr(bot, "_is_allowed_chat", lambda chat: True)
+    monkeypatch.setattr(bot, "_is_allowed_topic", lambda msg: True)
+    monkeypatch.setattr(bot, "BOT_ID", 123)
+    download = AsyncMock(return_value=b"source-image")
+    expand = AsyncMock(return_value="改成夜景 <保留主体>")
+    edit = AsyncMock(return_value=b"edited-image")
+    status = AsyncMock(return_value=SimpleNamespace(chat_id=-100123, message_id=101))
+    find_reference = AsyncMock()
+    monkeypatch.setattr(bot, "_download_telegram_file", download)
+    monkeypatch.setattr(bot, "_expand_image_edit_prompt", expand)
+    monkeypatch.setattr(bot, "_edit_image", edit)
+    monkeypatch.setattr(bot, "_reply_text_and_track", status)
+    monkeypatch.setattr(bot, "_find_reference_image", find_reference)
+
+    source = SimpleNamespace(from_user=SimpleNamespace(id=2), photo=[SimpleNamespace(file_id="source")])
+    command = "/edit 改成夜景"
+    msg = SimpleNamespace(
+        text=None if via_caption else command, caption=command if via_caption else None,
+        photo=source.photo if via_caption else None, reply_to_message=None if via_caption else source,
+        from_user=SimpleNamespace(id=1), message_id=100, reply_photo=AsyncMock(),
+    )
+    update = SimpleNamespace(
+        effective_message=msg, effective_chat=SimpleNamespace(id=-100123, type=bot.ChatType.SUPERGROUP),
+    )
     context = SimpleNamespace(
-        user_data={},
-        bot=SimpleNamespace(delete_message=fake_delete_message),
-        application=SimpleNamespace(create_task=fake_create_task),
+        args=["改成夜景"], user_data={}, bot=SimpleNamespace(delete_message=AsyncMock()),
+        application=SimpleNamespace(create_task=Mock()),
     )
 
-    asyncio.run(
-        bot.on_image_request(
-            SimpleNamespace(effective_message=msg, effective_chat=chat),
-            context,
-        )
-    )
+    if via_caption:
+        await bot.on_image_request(update, context)
+    else:
+        await bot.image_cmd(update, context)
 
-    assert seen == [("赛博朋克猫", bot.QWEN_IMAGE_MODEL)]
-    # /qimg 跟随全局 30 秒删除命令和图片
-    assert len(scheduled_tasks) == 1
-    assert cleanups == [(msg, sent_photo, bot.NOTICE_DELETE_TTL)]
+    status.assert_awaited_once_with(msg, "正在改图…")
+    download.assert_awaited_once_with(context, "source")
+    expand.assert_awaited_once_with("改成夜景")
+    edit.assert_awaited_once_with("改成夜景 <保留主体>", b"source-image")
+    find_reference.assert_not_awaited()
+    msg.reply_photo.assert_awaited_once()
+    photo_args = msg.reply_photo.await_args.kwargs
+    assert photo_args["photo"].read() == b"edited-image"
+    assert "&lt;保留主体&gt;" in photo_args["caption"]
+    context.bot.delete_message.assert_awaited_once_with(chat_id=-100123, message_id=101)
+    context.application.create_task.assert_not_called()

@@ -53,13 +53,12 @@ docker compose logs -f group-ai-bot
 - Send a standalone HEX color (`#RGB`, `#RRGGBB`, or `RRGGBB`, case-insensitive) to get a 52×52 color swatch generated as PNG, without calling AI. The input and swatch are deleted after the global cleanup TTL (currently 30 seconds). Existing chat/topic permissions apply; normal text and edited messages do not trigger it.
 - `oai your question` or `/oai your question` (GPT model: `gpt-5.5`)
 - `img your prompt` or `/img your prompt` — generate an image with `gpt-image-2`
-- `qimg your prompt` or `/qimg your prompt` — generate an image with `qwen-image` (auto-deleted after 30 seconds)
 - Reply to a bot-generated text message to continue the text context (no prefix needed)
 - Reply to a bot-generated image with edit instructions to modify that image
 - `edit your instructions` or `/edit your instructions` — edit the replied image; also works when uploading a photo with the edit instruction as caption
 - `/av <code>` (for example, `/av ABP-001`) — retrieve the jacket from R18.dev; after the global cleanup TTL, the command and cover result are deleted
 - Reply to an image with `/av`, or send an image with `/av` as its caption — search AVScan for matching codes; after the global cleanup TTL, the source image, command, and result are all deleted
-- `/ip <IP>` — query ipbot.net and [IPOK (ipok.io)](https://ipok.io) concurrently, displayed in that order as a two-source report. IPOK uses `GET https://ipok.io/api/ip?ip=<IP>`; its risk (higher is worse) is converted to purity with `100 - risk` only when `riskAssessment.scoreAvailable` is strictly `true` and risk is a finite number within 0–100. Only available numeric scores contribute to the reference average; missing/unavailable scores are not replaced with 0 or 100, and a failed source does not hide the other. Reports link to IPOK; service hints are not live unlock tests. Scores use different methodologies and are for reference only
+- `/ip <IP>` — look up IPv4 or IPv6 with [IPQuery (ipqry.com)](https://ipqry.com). Shows approximate location, ASN, ISP, risk signals and DNS blocklist hits. The bot does not calculate its own purity score.
 - `/price <model ID>` (e.g. `/price gpt-4.1` or `/price openai/gpt-4.1`) — query models.dev pricing in USD per million tokens, including recorded cache and context-tier prices. Prefer native-provider pricing; specify a provider/model ID if ambiguous. Uses `MODELS_DEV_CACHE_TTL` (default 3600 seconds); command and reply follow the global cleanup TTL. Missing prices are not treated as zero. The obsolete `/status` command has been removed.
 - `/new` — clear your personal chat context
 - `/new_group` — clear the group chat memory (super-admin only)

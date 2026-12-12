@@ -53,13 +53,12 @@ docker compose logs -f group-ai-bot
 - 单独发送 HEX 颜色代码（`#RGB`、`#RRGGBB` 或 `RRGGBB`，大小写均可），直接回复生成的 52×52 PNG 色块，不调用 AI；输入消息和色块回复按全局清理 TTL（当前 30 秒）一起删除。沿用现有群组/话题权限，普通文字和编辑消息不触发。
 - `oai 你的问题` 或 `/oai 你的问题`（GPT 模型：`gpt-5.5`）
 - `img 你的描述词` 或 `/img 你的描述词`：用 `gpt-image-2` 生成图片
-- `qimg 你的描述词` 或 `/qimg 你的描述词`：用 `qwen-image` 生成图片（30秒后自动删除）
 - 回复机器人文字消息可继续文本上下文（不用前缀）
 - 回复机器人生成的图片并输入修改要求，会自动改图
 - `edit 修改要求` 或 `/edit 修改要求`：修改被回复的图片；也支持上传图片并在 caption 写改图要求
 - `/av 番号`（例如 `/av ABP-001`）：通过 R18.dev 查询封面；到全局清理 TTL 后删除命令与封面结果
 - 回复一张图片后发送 `/av`，或发送图片时在 caption 写 `/av`：通过 AVScan 检索番号；到全局清理 TTL 后删除源图、命令与结果
-- `/ip <IP>`：并发查询 ipbot.net、[IPOK（ipok.io）](https://ipok.io)，按此顺序展示双源纯净度报告。IPOK 使用 `GET https://ipok.io/api/ip?ip=<IP>`；风险值越高越差，仅当 `riskAssessment.scoreAvailable` 严格为 `true` 且风险值是 0–100 内的有限数字时，以 `100 - risk` 转换纯净度。仅可用源的有效评分参与参考均分，缺失或不可用不补 0 或 100，单源失败不影响另一源展示。报告附 IPOK 来源链接，不将服务提示当作实时解锁检测。各源评分口径不同，仅供参考
+- `/ip <IP>`：通过 [IPQuery（ipqry.com）](https://ipqry.com) 查询 IPv4 或 IPv6，展示归属地、ASN、运营商、风险信号及 DNS 黑名单命中情况。机器人不自行计算纯净度分数。
 - `/price <模型ID>`（例如 `/price gpt-4.1` 或 `/price openai/gpt-4.1`）：通过 models.dev 查询美元／百万 tokens 价格，展示已收录的缓存价和上下文阶梯价；优先原厂渠道，歧义时提示指定渠道/模型ID。沿用 `MODELS_DEV_CACHE_TTL` 缓存（默认 3600 秒），命令和回复按全局 TTL 自动清理；缺失价格不补零。原 `/status` 命令已移除。
 - `/new` 清空你在当前聊天的上下文记忆
 - `/new_group` 清空本群的群聊记忆（仅超管）
