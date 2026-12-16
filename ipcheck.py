@@ -70,7 +70,7 @@ def _score(report: dict, lists: dict) -> tuple[int, str] | None:
         )
         data = _object(json.loads(result.stdout))
         score, grade = data.get("score"), data.get("grade")
-        if type(score) is int and 0 <= score <= 100 and isinstance(grade, str) and re.fullmatch(r"[A-F][+-]?", grade):
+        if type(score) is int and 0 <= score <= 100 and isinstance(grade, str) and re.fullmatch(r"(?:S|[A-F][+-]?)", grade):
             return score, grade
     except (OSError, subprocess.SubprocessError, ValueError) as exc:
         logger.warning("IPQuery scorer unavailable (%s)", type(exc).__name__)

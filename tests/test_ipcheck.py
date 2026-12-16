@@ -4,6 +4,7 @@ import asyncio
 import json
 from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -120,6 +121,14 @@ def test_ipv4_purity_matches_ipquery_snapshot():
     assert ipcheck._score(fixture["report"], fixture["lists"]) == (49, "D")
     assert ipcheck._score(fixture["report"], {}) is None
     assert ipcheck._score({"ok": True, "ip": "8.8.8.8"}, fixture["lists"]) is None
+
+
+def test_s_grade_is_accepted(monkeypatch):
+    monkeypatch.setattr(
+        ipcheck.subprocess, "run",
+        lambda *args, **kwargs: SimpleNamespace(stdout='{"score":97,"grade":"S"}'),
+    )
+    assert ipcheck._score({}, {}) == (97, "S")
 
 
 def test_unavailable_lists_preserves_other_results(monkeypatch):
