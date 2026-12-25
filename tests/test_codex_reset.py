@@ -4,6 +4,7 @@ import os
 import sys
 from pathlib import Path
 
+import httpx
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -57,6 +58,29 @@ def test_first_api_poll_baselines_without_alert(reset_db):
     item = api_reset()
     assert bot._record_codex_observation(item, 100, baseline=True) is False
     assert bot._load_codex_state("api_only_initialized") is None
+
+
+@pytest.mark.asyncio
+async def test_status_query_does_not_hide_new_reset_from_scheduler(reset_db, monkeypatch):
+    tag = bot.CODEX_RESET_API_ETAG_STATE_KEY
+    bot._save_codex_state(tag, '"previous"')
+    requests = []
+    status = {"data": {"latest_reset": {"id": "1234567890"}}}
+
+    def handler(request):
+        requests.append(request.headers.get("If-None-Match"))
+        if requests[-1] == '"latest"':
+            return httpx.Response(304)
+        return httpx.Response(200, headers={"ETag": '"latest"'}, json=status)
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(bot.httpx, "AsyncClient", lambda **kwargs: real_client(
+        **kwargs, transport=httpx.MockTransport(handler)
+    ))
+    assert await bot._fetch_codex_reset_api(use_etag=False) == status
+    assert await bot._fetch_codex_reset_api() == status
+    assert bot._load_codex_state(tag) == '"latest"'
+    assert requests == [None, '"previous"']
 
 
 def test_new_api_reset_is_returned_once(reset_db):

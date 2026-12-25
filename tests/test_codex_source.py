@@ -43,6 +43,8 @@ async def test_source_fetch_retries_and_returns_complete_text(monkeypatch):
 
     def handler(request):
         calls.append(str(request.url))
+        if request.headers.get("User-Agent") != "Twitterbot/1.0":
+            return httpx.Response(200, text="<html>Log in to X</html>")
         return httpx.Response(503 if len(calls) == 1 else 200, text=page())
 
     real_client = httpx.AsyncClient

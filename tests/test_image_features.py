@@ -6,7 +6,9 @@ import sys
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
+import httpx
 import pytest
+from pyvips import Image
 
 os.environ.setdefault("TELEGRAM_BOT_TOKEN", "test-token")
 os.environ.setdefault("AI_API_KEY", "test-key")
@@ -17,6 +19,57 @@ os.environ.setdefault("IMAGE_EDIT_MODEL", "gpt-image-2")
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 bot = importlib.import_module("bot")
+
+
+@pytest.mark.parametrize("fmt", ["jpeg", "png", "webp", "gif"])
+def test_preprocess_raster_caps_longest_edge_without_upscaling(fmt):
+    for width, height, expected in [(1500, 750, (1024, 512)), (16, 32, (16, 32))]:
+        image = Image.black(width, height).new_from_image([32, 64, 96]).copy(interpretation="srgb")
+        source = getattr(image, f"{fmt}save_buffer")()
+        thumbnail = Image.jpegload_buffer(bot._prepare_avscan_image(source))
+        assert (thumbnail.width, thumbnail.height) == expected
+        assert thumbnail.getpoint(0, 0) == pytest.approx([32, 64, 96], abs=5)
+
+
+def test_preprocess_flattens_alpha_to_white_and_checks_pixel_limit(monkeypatch):
+    image = Image.black(20, 10).new_from_image([255, 0, 0, 0]).copy(interpretation="srgb")
+    source = image.pngsave_buffer()
+    thumbnail = Image.jpegload_buffer(bot._prepare_avscan_image(source))
+    assert thumbnail.getpoint(0, 0) == pytest.approx([255, 255, 255], abs=2)
+    monkeypatch.setattr(bot, "AVSCAN_MAX_IMAGE_PIXELS", 199)
+    with pytest.raises(ValueError, match="分辨率"):
+        bot._prepare_avscan_image(source)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("provider,fmt,truncated,ok", [
+    ("r18dev", "jpeg", False, True), ("r18dev", "png", False, False),
+    ("r18dev", "jpeg", True, False), ("fourhoi", "webp", False, True),
+    ("fourhoi", "png", False, True), ("fourhoi", "png", True, False),
+])
+async def test_cover_download_validates_actual_format_and_decode(monkeypatch, provider, fmt, truncated, ok):
+    image = Image.black(64, 64)
+    body = getattr(image, f"{fmt}save_buffer")()
+    if truncated:
+        body = body[: len(body) // 2]
+    client = httpx.AsyncClient
+    transport = httpx.MockTransport(lambda request: httpx.Response(
+        200, headers={"Content-Type": "image/jpeg"}, content=body,
+    ))
+    monkeypatch.setattr(bot.httpx, "AsyncClient", lambda **kwargs: client(**kwargs, transport=transport))
+    if provider == "r18dev":
+        download = bot._download_r18dev_cover
+        url = "https://pics.dmm.co.jp/digital/video/demo/demopl.jpg"
+        error = bot.R18DevError
+    else:
+        download = bot._download_fourhoi_cover
+        url = "https://fourhoi.com/abc-000/cover.jpg"
+        error = bot.FourhoiError
+    if ok:
+        assert await download(url) == body
+    else:
+        with pytest.raises(error, match="invalid cover image"):
+            await download(url)
 
 
 def test_clean_image_prompt_removes_img_and_edit_prefixes():

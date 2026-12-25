@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 from datetime import datetime, timedelta
 
 import httpx
-from PIL import Image, ImageDraw, ImageFont
+import pyvips
 from telegram import (
     BotCommand,
     BotCommandScopeAllGroupChats,
@@ -39,6 +39,9 @@ from telegram.ext import (
 )
 
 from ipcheck import format_report as format_ip_report, lookup_ip, parse_ip
+
+# Don't retain user image buffers between requests.
+pyvips.cache_set_max(0)
 
 logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
@@ -597,7 +600,8 @@ async def _fetch_codex_source_post(source_url: str) -> str:
                 timeout=httpx.Timeout(30.0, connect=10.0),
                 follow_redirects=False, trust_env=False,
             ) as client:
-                response = await client.get(source_url, headers={"User-Agent": "Mozilla/5.0"})
+                # Generic clients get the JavaScript shell, not the focal-post HTML.
+                response = await client.get(source_url, headers={"User-Agent": "Twitterbot/1.0"})
             response.raise_for_status()
             if response.is_redirect or len(response.content) > 4 * 1024 * 1024:
                 raise ValueError("X source redirected or response is too large")
@@ -1768,11 +1772,12 @@ async def _fetch_codex_reset_api(*, use_etag: bool = True) -> Optional[dict]:
     response.raise_for_status()
     if len(response.content) > 1 * 1024 * 1024:
         raise ValueError("Codex Resets API response is too large")
-    if response.headers.get("ETag"):
-        _save_codex_state(CODEX_RESET_API_ETAG_STATE_KEY, response.headers["ETag"])
     payload = response.json()
     if not isinstance(payload, dict) or not isinstance(payload.get("data"), dict):
         raise ValueError("Codex Resets API returned an invalid status payload")
+    # Only the scheduler consumes new events; /reset must not advance its ETag.
+    if use_etag:
+        _save_codex_state(CODEX_RESET_API_ETAG_STATE_KEY, response.headers.get("ETag", ""))
     return payload
 
 
@@ -2823,6 +2828,28 @@ class AVScanRateLimitedError(AVScanError):
     """AVScan temporarily refused the request due to rate limiting."""
 
 
+def _open_limited_raster(
+    data: bytes, max_pixels: int, *, formats=("jpeg", "png", "webp", "gif")
+) -> pyvips.Image:
+    if data.startswith(b"\xff\xd8\xff"):
+        kind = "jpeg"
+    elif data.startswith(b"\x89PNG\r\n\x1a\n"):
+        kind = "png"
+    elif data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+        kind = "webp"
+    elif data.startswith((b"GIF87a", b"GIF89a")):
+        kind = "gif"
+    else:
+        kind = ""
+    if kind not in formats:
+        raise ValueError("无法读取这张图片，请换一张 JPG、PNG 或 WEBP 截图。")
+    load = getattr(pyvips.Image, f"{kind}load_buffer")
+    image = load(data, access="sequential", fail_on="warning")
+    if min(image.width, image.height) < 1 or image.width * image.height > max_pixels:
+        raise ValueError("图片分辨率过大或尺寸无效，请发送较小的截图。")
+    return image
+
+
 def _prepare_avscan_image(image_bytes: bytes) -> bytes:
     """Validate and reduce a Telegram image before sending it to AVScan.
 
@@ -2836,31 +2863,16 @@ def _prepare_avscan_image(image_bytes: bytes) -> bytes:
         raise ValueError("图片文件过大，请发送不超过 20MB 的图片。")
 
     try:
-        with Image.open(BytesIO(image_bytes)) as source:
-            width, height = source.size
-            if width < 1 or height < 1:
-                raise ValueError("图片尺寸无效。")
-            if width * height > AVSCAN_MAX_IMAGE_PIXELS:
-                raise ValueError("图片分辨率过大，请发送较小的截图。")
-            source.thumbnail(
-                (AVSCAN_MAX_SIDE, AVSCAN_MAX_SIDE), Image.Resampling.LANCZOS
-            )
-            # Convert after shrinking, not before: a large original screenshot
-            # should never make the bot retain a full-resolution RGB copy.
-            if source.mode in {"RGBA", "LA"} or "transparency" in source.info:
-                rgba = source.convert("RGBA")
-                prepared = Image.new("RGB", rgba.size, "white")
-                prepared.paste(rgba, mask=rgba.getchannel("A"))
-            else:
-                prepared = source.convert("RGB")
-            output = BytesIO()
-            prepared.save(output, format="JPEG", quality=85, optimize=True)
-    except ValueError:
-        raise
-    except (OSError, Image.DecompressionBombError) as exc:
+        source = _open_limited_raster(image_bytes, AVSCAN_MAX_IMAGE_PIXELS)
+        prepared = source.thumbnail_image(
+            AVSCAN_MAX_SIDE, height=AVSCAN_MAX_SIDE, size="down", no_rotate=True
+        ).colourspace("srgb")
+        if prepared.hasalpha():
+            prepared = prepared.flatten(background=[255, 255, 255])
+        prepared_bytes = prepared.jpegsave_buffer(Q=85, optimize_coding=True, keep=0)
+    except pyvips.Error as exc:
         raise ValueError("无法读取这张图片，请换一张 JPG、PNG 或 WEBP 截图。") from exc
 
-    prepared_bytes = output.getvalue()
     if len(prepared_bytes) > AVSCAN_MAX_UPLOAD_BYTES:
         raise ValueError("处理后的图片仍超过 8MB，请先裁剪或压缩后重试。")
     return prepared_bytes
@@ -3059,16 +3071,9 @@ async def _download_r18dev_cover(cover_url: str) -> bytes:
             body = await _read_limited_http_body(response, R18DEV_MAX_COVER_BYTES)
 
     try:
-        with Image.open(BytesIO(body)) as cover:
-            width, height = cover.size
-            if width < 1 or height < 1 or width * height > R18DEV_MAX_COVER_PIXELS:
-                raise R18DevError("DMM returned an invalid cover size")
-            if cover.format != "JPEG":
-                raise R18DevError("DMM did not return a JPEG cover")
-            cover.verify()
-    except R18DevError:
-        raise
-    except (OSError, Image.DecompressionBombError) as exc:
+        # Evaluate the lazy decoder to catch corrupt pixel data, without retaining it.
+        _open_limited_raster(body, R18DEV_MAX_COVER_PIXELS, formats=("jpeg",)).avg()
+    except (ValueError, pyvips.Error) as exc:
         raise R18DevError("DMM returned an invalid cover image") from exc
     return body
 
@@ -3185,16 +3190,8 @@ async def _download_fourhoi_cover(cover_url: str) -> bytes:
                 raise FourhoiError(str(exc)) from exc
 
     try:
-        with Image.open(BytesIO(body)) as cover:
-            width, height = cover.size
-            if width < 1 or height < 1 or width * height > FOURHOI_MAX_COVER_PIXELS:
-                raise FourhoiError("Fourhoi returned an invalid cover size")
-            if cover.format not in {"JPEG", "WEBP", "PNG"}:
-                raise FourhoiError("Fourhoi returned an unsupported cover format")
-            cover.verify()
-    except FourhoiError:
-        raise
-    except (OSError, Image.DecompressionBombError) as exc:
+        _open_limited_raster(body, FOURHOI_MAX_COVER_PIXELS, formats=("jpeg", "png", "webp")).avg()
+    except (ValueError, pyvips.Error) as exc:
         raise FourhoiError("Fourhoi returned an invalid cover image") from exc
     return body
 
@@ -4649,9 +4646,9 @@ def _hex_color_png(text: str) -> tuple[str, BytesIO]:
     if len(digits) == 3:
         digits = "".join(char * 2 for char in digits)
     color = f"#{digits.upper()}"
-    output = BytesIO()
-    with Image.new("RGB", (52, 52), color) as image:
-        image.save(output, format="PNG")
+    rgb = list(bytes.fromhex(digits))
+    image = pyvips.Image.black(52, 52).new_from_image(rgb).copy(interpretation="srgb")
+    output = BytesIO(image.pngsave_buffer())
     output.name = f"{digits.upper()}.png"
     output.seek(0)
     return color, output

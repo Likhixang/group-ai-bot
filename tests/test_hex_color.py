@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, call
 
 import pytest
-from PIL import Image
+from pyvips import Image
 
 os.environ.setdefault("TELEGRAM_BOT_TOKEN", "12345:TEST")
 os.environ.setdefault("AI_API_KEY", "test")
@@ -27,14 +27,12 @@ SPEC.loader.exec_module(bot)
 ])
 def test_png_pixels_and_dimensions(text, expected):
     color, photo = bot._hex_color_png(text)
-    with photo, Image.open(photo) as image:
+    with photo:
+        image = Image.pngload_buffer(photo.getvalue())
         assert color == expected
         assert photo.name == expected[1:] + ".png"
-        assert image.format == "PNG"
-        assert image.mode == "RGB"
-        assert image.size == (52, 52)
-        rgb = tuple(int(expected[i:i + 2], 16) for i in (1, 3, 5))
-        assert image.getextrema() == tuple((value, value) for value in rgb)
+        assert (image.width, image.height, image.bands) == (52, 52, 3)
+        assert bytes(image.write_to_memory()) == bytes.fromhex(expected[1:]) * (52 * 52)
 
 
 @pytest.mark.parametrize("text", [
@@ -66,9 +64,9 @@ def test_reply_and_permissions(monkeypatch, chat_type, uid, allow_chat, allow_to
     async def reply_photo(**kwargs):
         photo = kwargs["photo"]
         assert photo.tell() == 0
-        with Image.open(photo) as image:
-            assert image.size == (52, 52)
-            assert image.getpixel((0, 0)) == (255, 0, 0)
+        image = Image.pngload_buffer(photo.getvalue())
+        assert (image.width, image.height) == (52, 52)
+        assert image.getpoint(0, 0) == [255, 0, 0]
         assert kwargs["caption"] == "#FF0000"
         assert kwargs["do_quote"] is True
         photos.append(photo)
