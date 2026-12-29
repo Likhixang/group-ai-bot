@@ -24,6 +24,7 @@ from telegram import (
     BotCommandScopeAllGroupChats,
     BotCommandScopeAllPrivateChats,
     MessageEntity,
+    ReplyParameters,
     Update,
 )
 from telegram.constants import ChatMemberStatus, ChatType, ParseMode
@@ -108,6 +109,8 @@ CODEX_RESET_API_URL = os.getenv(
 ).strip()
 CODEX_RESET_API_ETAG_STATE_KEY = "api_status_etag"
 CODEX_RESET_USER_AGENT = "Anyincubation_bot/codex-reset-api/3.0"
+CODEX_RESET_TRANSLATE_BASE_URL = "https://index-translate.bilibili.com/v1"
+CODEX_RESET_TRANSLATE_MODEL = "Index-Translate-35B-A3B"
 
 BOT_USERNAME: Optional[str] = None
 BOT_ID: Optional[int] = None
@@ -616,15 +619,11 @@ async def _fetch_codex_source_post(source_url: str) -> str:
 async def _prepare_codex_reset_alert(item: dict) -> dict:
     prepared = dict(item)
     source_url = str(item.get("link") or "")
-    original = await _fetch_codex_source_post(source_url)
-    prepared["description"] = _strip_codex_body_urls(
-        await _translate_codex_reset_text(_strip_codex_body_urls(original))
-    )
-    # Fail before changing the current pin or sending, rather than silently cut text.
-    formatted = _format_codex_reset_alert(prepared)
-    visible = re.sub(r'<[^>]+>', '', formatted)
-    if len(unescape(visible).encode("utf-16-le")) // 2 > 4096:
-        raise ValueError("Codex reset full alert exceeds Telegram message limit")
+    original = _strip_codex_body_urls(await _fetch_codex_source_post(source_url))
+    prepared["original_text"] = original
+    prepared["description"] = _strip_codex_body_urls(await _translate_codex_reset_text(original))
+    # Validate both languages before changing the current pin or sending anything.
+    prepared["messages"] = _codex_reset_alert_messages(prepared)
     return prepared
 
 
@@ -637,6 +636,7 @@ async def _translate_codex_reset_text(text: str) -> str:
             "role": "system",
             "content": (
                 "你是专业技术信息翻译器。将用户提供的英文公告翻译成自然、准确的简体中文。"
+                "语境是 Codex 使用额度：reset 指额度重置，不是发布软件版本；保留预告与已完成的区别。"
                 "只输出译文，不要解释、摘要、前缀或引号。保留 URL、数字、产品名、模型名、"
                 "API 和专有名词；不要翻译 URL。"
             ),
@@ -647,7 +647,16 @@ async def _translate_codex_reset_text(text: str) -> str:
     attempts = len(retry_delays) + 1
     for attempt in range(attempts):
         try:
-            translated = await _ask_ai_once(messages, LUNA_MODEL, temperature=0.1)
+            translated = await _ask_ai_once(
+                messages,
+                CODEX_RESET_TRANSLATE_MODEL,
+                temperature=0.1,
+                base_url=CODEX_RESET_TRANSLATE_BASE_URL,
+                headers={
+                    "Authorization": "Bearer group-ai-bot",  # Public, non-secret client identifier.
+                    "User-Agent": "group-ai-bot/1.0",
+                },
+            )
             translated = (translated or "").strip()
             if not translated:
                 raise RuntimeError("empty translation response")
@@ -666,7 +675,7 @@ async def _translate_codex_reset_text(text: str) -> str:
 
 
 async def _publish_codex_reset_alert(application: Application, item: dict) -> int:
-    translated_item = await _prepare_codex_reset_alert(item)
+    prepared = await _prepare_codex_reset_alert(item)
     current = _load_managed_pin(PIN_TARGET_CHAT_ID, PIN_TARGET_TOPIC_ID)
     if current and current.get("message_id"):
         try:
@@ -682,26 +691,32 @@ async def _publish_codex_reset_alert(application: Application, item: dict) -> in
             )
     send_kwargs = {
         "chat_id": PIN_TARGET_CHAT_ID,
-        "text": _format_codex_reset_alert(translated_item),
         "parse_mode": ParseMode.HTML,
         "disable_web_page_preview": True,
     }
     if int(PIN_TARGET_TOPIC_ID) > 0:
         send_kwargs["message_thread_id"] = int(PIN_TARGET_TOPIC_ID)
-    sent = await application.bot.send_message(**send_kwargs)
+    sent_messages = []
     try:
+        for text in prepared["messages"]:
+            reply = ReplyParameters(message_id=sent_messages[0].message_id) if sent_messages else None
+            sent_messages.append(await application.bot.send_message(
+                text=text, reply_parameters=reply, **send_kwargs
+            ))
+        sent = sent_messages[0]
         await application.bot.pin_chat_message(
             chat_id=PIN_TARGET_CHAT_ID,
             message_id=sent.message_id,
             disable_notification=True,
         )
     except Exception:
-        try:
-            await application.bot.delete_message(
-                chat_id=PIN_TARGET_CHAT_ID, message_id=sent.message_id
-            )
-        except Exception:
-            pass
+        for sent_message in sent_messages:
+            try:
+                await application.bot.delete_message(
+                    chat_id=PIN_TARGET_CHAT_ID, message_id=sent_message.message_id
+                )
+            except Exception:
+                pass
         raise
 
     expires_at = int(time.time()) + CODEX_RESET_PIN_SECONDS
@@ -1902,12 +1917,9 @@ def _mark_codex_reset_alert_expired(guid: str) -> None:
         conn.close()
 
 
-def _format_codex_reset_alert(item: dict) -> str:
-    description = re.split(
-        r"\n\s*Classifier Rationale:\s*", item.get("description") or "", maxsplit=1,
-        flags=re.IGNORECASE,
-    )[0].strip()
-    description = _strip_codex_body_urls(description)
+def _codex_reset_alert_sections(item: dict) -> tuple[str, str, str, str]:
+    description = _strip_codex_body_urls(item.get("description") or "")
+    original = _strip_codex_body_urls(item.get("original_text") or "")
     reset_type = _normalize_codex_reset_type(item.get("reset_type"))
     if reset_type == "banked":
         header = "🚨 <b>Codex Banked 重置已发放</b>"
@@ -1915,13 +1927,36 @@ def _format_codex_reset_alert(item: dict) -> str:
         header = "🚨 <b>Codex Regular 重置已确认</b>"
     else:
         header = f"🚨 <b>Codex {escape(reset_type)} 重置已确认</b>"
-    lines = [header]
-    if description:
-        lines.extend(["", escape(description)])
+    chinese = ""
+    if description and description != original:
+        chinese = f"<b>中文译文</b>\n{escape(description)}"
+    english = f"<b>English original</b>\n{escape(original)}" if original else ""
     link = item.get("link") or ""
+    source = ""
     if re.match(r"^https?://", link, re.IGNORECASE):
-        lines.extend(["", f'🔗 <a href="{escape(link, quote=True)}">查看来源</a>'])
-    return "\n".join(lines)
+        source = f'🔗 <a href="{escape(link, quote=True)}">查看来源 / Source</a>'
+    return header, chinese, english, source
+
+
+def _format_codex_reset_alert(item: dict) -> str:
+    return "\n\n".join(filter(None, _codex_reset_alert_sections(item)))
+
+
+def _codex_reset_alert_messages(item: dict) -> tuple[str, ...]:
+    def fits(message: str) -> bool:
+        visible = unescape(re.sub(r"<[^>]+>", "", message))
+        return len(visible.encode("utf-16-le")) // 2 <= 4096
+
+    full = _format_codex_reset_alert(item)
+    if fits(full):
+        return (full,)
+    header, chinese, english, source = _codex_reset_alert_sections(item)
+    if chinese and english:
+        main = "\n\n".join((header, chinese))
+        original = "\n\n".join(filter(None, (english, source)))
+        if fits(main) and fits(original):
+            return main, original
+    raise ValueError("Codex reset full alert exceeds Telegram message limit")
 
 
 def _deserialize_entities(db_entities) -> Optional[list]:
@@ -2504,13 +2539,19 @@ async def _ask_ai_stream(messages, model_name: str):
                     yield ("content", piece)
 
 
-async def _ask_ai_once(messages, model_name: str, temperature: float = 0.2) -> str:
-    base = AI_BASE_URL.rstrip("/")
-    url = f"{base}/chat/completions"
-    headers = {
-        "Authorization": f"Bearer {AI_API_KEY}",
-        "Content-Type": "application/json",
-    }
+async def _ask_ai_once(
+    messages,
+    model_name: str,
+    temperature: float = 0.2,
+    *,
+    base_url: Optional[str] = None,
+    headers: Optional[dict[str, str]] = None,
+) -> str:
+    if base_url is None:
+        base_url = AI_BASE_URL
+        headers = {"Authorization": f"Bearer {AI_API_KEY}"}
+    url = f"{base_url.rstrip('/')}/chat/completions"
+    request_headers = {"Content-Type": "application/json", **(headers or {})}
     payload = {
         "model": model_name,
         "messages": messages,
@@ -2518,7 +2559,7 @@ async def _ask_ai_once(messages, model_name: str, temperature: float = 0.2) -> s
         "stream": False,
     }
     async with httpx.AsyncClient(timeout=60) as client:
-        resp = await client.post(url, headers=headers, json=payload)
+        resp = await client.post(url, headers=request_headers, json=payload)
         if resp.status_code >= 400:
             raise RuntimeError(f"AI HTTP {resp.status_code}: {resp.text[:500]}")
         data = resp.json()

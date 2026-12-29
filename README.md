@@ -70,8 +70,8 @@ docker compose logs -f group-ai-bot
 - Monitor the official Codex Resets API and announce each newly reported reset with `Regular` vs `Banked` distinguished in the alert title; the first successful poll creates a historical baseline without replaying old events
 - The `/reset` command shows the latest confirmed reset and the next scheduled reset (labeled `regular` or `banked`) with source links; command and reply are deleted after 30 seconds
 - Validate and fetch the full source X post (including long posts) before translation; keep only the footer source link. Retry source failures 3 times, then defer to the next poll instead of publishing incomplete API text
-- Translate reset alerts into simplified Chinese with `LUNA_MODEL` (default: `gpt-6-luna`, shared with `/ln` and `ln`); retry failures or empty responses up to 3 total attempts, waiting 2 and 4 seconds before falling back to the complete original text
-- Do not silently truncate alerts at 1200 characters; reject messages exceeding Telegram's 4096-unit limit before changing pins or sending
+- Show the Simplified Chinese translation first and the English original second. Translation uses Bilibili's `Index-Translate-35B-A3B`, independently of the chat bot's `LUNA_MODEL` and `AI_API_KEY`. Retry failures or empty responses up to 3 total attempts, waiting 2 and 4 seconds before falling back to the English original alone
+- If both languages together exceed Telegram's 4096-unit limit, send the English original as a separate reply and pin only the main alert. Reject the alert rather than truncating text if either message still exceeds the limit
 - Temporarily pin each confirmed reset alert for 30 minutes; the first poll creates a historical baseline without replaying old events
 - Group chat memory records recent conversation (default 50 items, oldest evicted automatically)
 

@@ -218,13 +218,15 @@ def test_observation_persists_reset_type(reset_db):
 
 
 @pytest.mark.asyncio
-async def test_codex_reset_translation_uses_luna(monkeypatch):
+async def test_codex_reset_translation_uses_index(monkeypatch):
     calls = {}
 
-    async def fake_ask(messages, model_name, temperature=0.2):
+    async def fake_ask(messages, model_name, temperature=0.2, *, base_url, headers):
         calls["model"] = model_name
         calls["temperature"] = temperature
         calls["messages"] = messages
+        calls["base_url"] = base_url
+        calls["headers"] = headers
         return "GPT-6 Sol 和 Luna 已发布。"
 
     monkeypatch.setattr(bot, "_ask_ai_once", fake_ask)
@@ -232,7 +234,9 @@ async def test_codex_reset_translation_uses_luna(monkeypatch):
         "GPT-6 Sol and Luna are out. https://t.co/example"
     )
     assert translated == "GPT-6 Sol 和 Luna 已发布。"
-    assert calls["model"] == "gpt-6-luna"
+    assert calls["model"] == "Index-Translate-35B-A3B"
+    assert calls["base_url"] == "https://index-translate.bilibili.com/v1"
+    assert calls["headers"]["Authorization"] == "Bearer group-ai-bot"
     assert calls["temperature"] == 0.1
     assert calls["messages"][1]["content"].endswith("https://t.co/example")
 
@@ -262,7 +266,7 @@ async def test_codex_reset_translation_retries_before_success(monkeypatch, first
     monkeypatch.setattr(bot, "_ask_ai_once", flaky_ask)
     monkeypatch.setattr(bot.asyncio, "sleep", fake_sleep)
     assert await bot._translate_codex_reset_text("Reset all propagated.") == "重置已完成。"
-    assert calls == ["gpt-6-luna", "gpt-6-luna"]
+    assert calls == ["Index-Translate-35B-A3B", "Index-Translate-35B-A3B"]
     assert delays == [2]
 
 
