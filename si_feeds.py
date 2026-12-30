@@ -12,8 +12,9 @@ from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from html import escape, unescape
+from html.parser import HTMLParser
 from unicodedata import normalize
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
 
@@ -108,19 +109,49 @@ def _original_url(value):
     return ""
 
 
+_RELEASE_PAGE_BY_DOCUMENT = {
+    ("docs.modelstudio.console.alibabacloud.com", "/en/model-studio/newly-released-models.md"):
+        "https://docs.modelstudio.console.alibabacloud.com/en/model-studio/newly-released-models",
+    ("docs.bigmodel.cn", "/cn/update/new-releases.md"):
+        "https://docs.bigmodel.cn/cn/update/new-releases",
+}
+_LOCALE_PAGE_HOSTS = {
+    "docs.modelstudio.console.alibabacloud.com", "docs.bigmodel.cn", "api-docs.deepseek.com", "openai.com",
+    "www.kimi.com", "blog.google", "www.anthropic.com", "qwenlm.github.io", "z.ai",
+}
+
+
+def _release_page_url(value):
+    url = _original_url(value)
+    if not url:
+        return ""
+    parsed = urlsplit(url)
+    host = parsed.hostname.rstrip(".")
+    path = unquote(parsed.path).rstrip("/")
+    if page := _RELEASE_PAGE_BY_DOCUMENT.get((host, path)):
+        return page
+    if host == "raw.githubusercontent.com" or path.lower().endswith((".md", ".mdx", ".txt", ".json", ".xml", ".csv", ".yaml", ".yml")):
+        return ""
+    return url
+
+
 def _without_feed_urls(text):
     return _FEED_URL.sub("", text).strip()
 
 
-def strip_feed_links(body):
-    """Strip aggregator links from notifications already in the queue."""
+def strip_feed_links(body, *, launch=False):
+    """Keep only displayable links, including in notifications already queued."""
     def replace(match):
         prefix, url, label = match.groups()
-        if _original_url(unescape(url)):
-            return match[0]
-        return "" if label == "查看公告" else (prefix or "") + label
+        decoded = unescape(url)
+        display_url = _release_page_url(decoded) if launch else _original_url(decoded)
+        if label == "查看公告":
+            return _announcement_footer(display_url)
+        if display_url:
+            return match[0] if display_url == decoded else (prefix or "") + _link(unescape(label), display_url)
+        return (prefix or "") + label
 
-    return re.sub(r'( · )?<a href="([^"]+)">([^<]*)</a>', replace, body)
+    return re.sub(r'( · |\n\n)?<a href="([^"]+)">([^<]*)</a>', replace, body)
 
 
 def _link(label, url):
@@ -132,9 +163,88 @@ def _headline(icon, label):
     return f"{icon} <b>{escape(label)}</b>"
 
 
-def _announcement_time(label, date, url):
-    suffix = f" · {_link('查看公告', url)}" if url else ""
-    return f"<b>{label}</b>：{date}{suffix}"
+def _announcement_footer(url):
+    return f"\n\n{_link('查看公告', url)}" if url else ""
+
+
+_ANNOUNCEMENT_LINK = re.compile(r'(?: · |\n\n)(<a href="([^"]+)">查看公告</a>)\Z')
+_LAUNCH_SUMMARY = "<b>发布摘要</b>\n"
+
+
+class _AnnouncementLanguages(HTMLParser):
+    def __init__(self, url):
+        super().__init__()
+        self.url = url
+        self.language = ""
+        self.alternates = {}
+        self.head_complete = False
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "html":
+            self.language = (attrs.get("lang") or "").lower()
+        if tag == "link" and attrs.get("rel") == "alternate":
+            lang = (attrs.get("hreflang") or "").lower()
+            url = _release_page_url(attrs.get("href"))
+            if url and urlsplit(url).netloc == urlsplit(self.url).netloc:
+                self.alternates.setdefault(lang, url)
+
+    def handle_endtag(self, tag):
+        if tag == "head":
+            self.head_complete = True
+
+    def urls(self):
+        def get(*languages):
+            return next((self.alternates[lang] for lang in languages if lang in self.alternates), "")
+
+        zh = self.url if self.language.startswith("zh") else get("zh-hans-cn", "zh-cn", "zh-hans", "zh", "zh-hant", "zh-tw")
+        en = self.url if self.language.startswith("en") else get("en", "en-us", "en-gb")
+        return zh, en
+
+
+async def _announcement_languages(url):
+    if urlsplit(url).netloc not in _LOCALE_PAGE_HOSTS:
+        return "", ""
+    parser = _AnnouncementLanguages(url)
+    try:
+        async with asyncio.timeout(5), httpx.AsyncClient(follow_redirects=False, trust_env=False) as client:
+            async with client.stream("GET", url, headers={"Accept": "text/html"}) as response:
+                if response.status_code != 200 or not response.headers.get("content-type", "").startswith("text/html"):
+                    return "", ""
+                size = 0
+                async for chunk in response.aiter_text(chunk_size=4096):
+                    parser.feed(chunk)
+                    size += len(chunk)
+                    if parser.head_complete or size >= 65536:
+                        break
+    except (httpx.HTTPError, TimeoutError, ValueError, AssertionError):
+        return "", ""
+    return parser.urls()
+
+
+async def enrich_launch_notice(body, translate):
+    body = strip_feed_links(body, launch=True)
+    announcement = _ANNOUNCEMENT_LINK.search(body)
+    footer = ""
+    url = ""
+    if announcement:
+        url = unescape(announcement[2])
+        footer = body[announcement.start():]
+        body = body[:announcement.start()]
+    before_summary, separator, summary = body.partition(f"\n\n{_LAUNCH_SUMMARY}")
+
+    async def chinese_summary():
+        if not separator or re.search(r"[\u3400-\u9fff]", unescape(summary)):
+            return ""
+        return _without_feed_urls(await translate(unescape(summary)))
+
+    (zh, en), translated = await asyncio.gather(_announcement_languages(url), chinese_summary())
+    if translated and translated != unescape(summary):
+        body = f"{before_summary}\n\n<b>中文摘要</b>\n{escape(translated)}\n\n<b>摘要原文</b>\n{summary}"
+    if zh or en:
+        links = [_link(label, page) for label, page in (("查看中文公告", zh), ("查看英文公告", en)) if page]
+        footer = "\n\n" + "\n".join(links)
+    return body + footer
 
 
 def _datetime(at, tz):
@@ -173,6 +283,7 @@ class Model:
     precision: str
     url: str
     lab: str = ""
+    summary: str = ""
 
 
 @dataclass(frozen=True)
@@ -244,9 +355,11 @@ def parse_launches(content):
         announcement = row.get("announcement_id")
         lab = str(row.get("lab") or "")
         vendor = row.get("lab_name") or lab
+        summary = row.get("summary")
         models[event_id] = Model(event_id, announcement if isinstance(announcement, str) and announcement else event_id,
                                  name[:200], str(vendor)[:150], at, row.get("precision") or "minute",
-                                 _original_url(row.get("announcement_url")) or _original_url(row.get("url")), lab)
+                                 _release_page_url(row.get("announcement_url")) or _release_page_url(row.get("url")), lab,
+                                 _without_feed_urls(summary) if isinstance(summary, str) else "")
     return sorted(models.values(), key=lambda row: row.at, reverse=True)
 
 
@@ -344,7 +457,8 @@ def format_launch(models, tz, query=""):
             name += f" 等 {len(group)} 个模型"
         vendor = f" · {escape(latest.vendor)}" if latest.vendor else ""
         number = f"{index}. " if not query else ""
-        lines.append(f"{number}{_link(name, latest.url)}{vendor} · {_launch_date(latest.at, latest.precision, tz)}")
+        url = next((model.url for model in group if model.url), "")
+        lines.append(f"{number}{_link(name, url)}{vendor} · {_launch_date(latest.at, latest.precision, tz)}")
     if not lines:
         lines.append(f"未找到「{escape(_without_feed_urls(query[:100]))}」的模型发布记录。" if query else "暂无记录")
     return "\n".join([heading, *lines])
@@ -354,16 +468,21 @@ def reset_events(rows, tz):
     for row in rows:
         name = RESET_NAMES.get(row.tracker, row.tracker)
         date = _launch_date(row.at, "day" if row.day_precision else "minute", tz)
-        lines = [_headline("🚨", f"{name} {RESET_TYPES[row.kind]} 重置"),
-                 _announcement_time("公告时间", date, row.url)]
-        yield Event(f"{row.tracker}:{row.id}", row.at, "\n".join(lines), row.day_precision)
+        title = _headline("🚨", f"{name} {RESET_TYPES[row.kind]} 重置")
+        body = f"{title}\n<b>公告时间</b>：{date}{_announcement_footer(row.url)}"
+        yield Event(f"{row.tracker}:{row.id}", row.at, body, row.day_precision)
 
 
 def reset_notice_messages(heading, post, translated):
+    announcement = _ANNOUNCEMENT_LINK.search(heading)
+    if announcement:
+        heading = heading[:announcement.start()]
     original_label = "公告摘录" if post.excerpt else "公告原文"
     original_text = _without_feed_urls(post.text)
     translated = _without_feed_urls(translated)
     original = f"<b>{original_label}</b>\n{escape(original_text)}"
+    if announcement:
+        original += f"\n\n{announcement[1]}"
     chinese = f"<b>中文译文</b>\n{escape(translated)}" if translated and translated != original_text else ""
 
     def fits(message):
@@ -394,14 +513,21 @@ def _launch_groups(models):
 def launch_events(models, tz):
     for key, group in _launch_groups(models).items():
         latest = group[0]
+        url = next((model.url for model in group if model.url), "")
         title = f"模型发布 · {latest.vendor}" if latest.vendor else "模型发布"
         lines = [_headline("🚀", title)]
         lines.extend(f"• {escape(model.name)}" for model in group[:10])
         if len(group) > 10:
-            suffix = "，见公告" if latest.url else ""
+            suffix = "，见公告" if url else ""
             lines.append(f"另有 {len(group) - 10} 个型号{suffix}")
-        lines.append(_announcement_time("发布时间", _launch_date(latest.at, latest.precision, tz), latest.url))
-        yield Event(key, latest.at, "\n".join(lines), latest.precision == "day")
+        lines.append(f"<b>发布时间</b>：{_launch_date(latest.at, latest.precision, tz)}")
+        summary = "\n".join(dict.fromkeys(model.summary for model in group if model.summary))
+        summary = (summary[:599].rstrip() + "…") if len(summary) > 600 else summary
+        body = "\n".join(lines)
+        if summary:
+            body += f"\n\n{_LAUNCH_SUMMARY}{escape(summary)}"
+        body += _announcement_footer(url)
+        yield Event(key, latest.at, body, latest.precision == "day")
 
 
 class AlertStore:
