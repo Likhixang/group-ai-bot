@@ -551,13 +551,13 @@ async def _advance_si_alert(bot, store: si_feeds.AlertStore, sources=("reset", "
         message_id = alert["message_id"]
         kwargs = {"message_thread_id": int(PIN_TARGET_TOPIC_ID)} if int(PIN_TARGET_TOPIC_ID) > 0 else {}
         if not message_id:
-            sent = await bot.send_message(chat_id=PIN_TARGET_CHAT_ID, text=message,
+            sent = await bot.send_message(chat_id=PIN_TARGET_CHAT_ID, text=si_feeds.strip_feed_links(message),
                                           parse_mode=ParseMode.HTML, disable_web_page_preview=True, **kwargs)
             message_id = sent.message_id
             store.sent(alert, message_id, reply_body)
         if reply_body:
             try:
-                await bot.send_message(chat_id=PIN_TARGET_CHAT_ID, text=reply_body, parse_mode=ParseMode.HTML,
+                await bot.send_message(chat_id=PIN_TARGET_CHAT_ID, text=si_feeds.strip_feed_links(reply_body), parse_mode=ParseMode.HTML,
                                        disable_web_page_preview=True, reply_parameters=ReplyParameters(message_id), **kwargs)
             except BadRequest as exc:
                 if "not found" in str(exc).lower():

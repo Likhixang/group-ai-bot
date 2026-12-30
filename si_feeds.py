@@ -21,8 +21,7 @@ import httpx
 
 RESET_CSV = "https://si-resets.com/data/all-resets.csv"
 LAUNCH_JSON = "https://si-launches.com/api/v1/launches.json"
-RESET_SITE = "https://si-resets.com/"
-LAUNCH_SITE = "https://si-launches.com/"
+RESET_RSS = "https://si-resets.com/rss.xml"
 RESET_TRACKER_HOSTS = {
     "claude": "claude-reset.com", "gemini": "gemini-resets.com", "codex": "gpt-resets.com",
     "kimi": "kimi-resets.com", "qwen": "qwen-resets.com", "glm": "glm-resets.com",
@@ -89,16 +88,39 @@ def _timestamp(value, day_precision=False):
         return None
 
 
-def _url(value):
+_FEED_URL = re.compile(
+    r"(?<![\w.-])(?:https?://)?(?:[a-z0-9-]+\.)*si-(?:resets|launches)\.com"
+    r"(?![\w-]|\.[a-z0-9])[A-Za-z0-9\-._~:/?#\[\]@!$&'*+,;=%]*", re.IGNORECASE,
+)
+
+
+def _original_url(value):
     if not isinstance(value, str) or any(char.isspace() for char in value):
         return ""
     try:
         parsed = urlsplit(value)
-        if parsed.scheme == "https" and parsed.hostname and not parsed.username:
+        host = (parsed.hostname or "").rstrip(".").lower()
+        if (parsed.scheme == "https" and host and not parsed.username
+                and not _FEED_URL.match(f"https://{host}/") and host not in RESET_TRACKER_HOSTS.values()):
             return value
     except ValueError:
         pass
     return ""
+
+
+def _without_feed_urls(text):
+    return _FEED_URL.sub("", text).strip()
+
+
+def strip_feed_links(body):
+    """Strip aggregator links from notifications already in the queue."""
+    def replace(match):
+        prefix, url, label = match.groups()
+        if _original_url(unescape(url)):
+            return match[0]
+        return "" if label == "查看公告" else (prefix or "") + label
+
+    return re.sub(r'( · )?<a href="([^"]+)">([^<]*)</a>', replace, body)
 
 
 def _link(label, url):
@@ -106,8 +128,8 @@ def _link(label, url):
     return f'<a href="{escape(url, quote=True)}">{text}</a>' if url else text
 
 
-def _headline(icon, label, url):
-    return f"{icon} <b>{_link(label, url)}</b>"
+def _headline(icon, label):
+    return f"{icon} <b>{escape(label)}</b>"
 
 
 def _announcement_time(label, date, url):
@@ -193,7 +215,7 @@ def parse_reset_descriptions(content):
 
 def parse_resets(content):
     reader = csv.DictReader(io.StringIO(content.decode("utf-8-sig")))
-    if not {"tracker", "id", "date", "type", "source_url", "permalink"}.issubset(reader.fieldnames or ()):
+    if not {"tracker", "id", "date", "type"}.issubset(reader.fieldnames or ()):
         raise ValueError("invalid SI Resets CSV header")
     rows = []
     for row in reader:
@@ -201,8 +223,7 @@ def parse_resets(content):
         day_precision = len(row["date"] or "") == 10
         at = _timestamp(row["date"], day_precision)
         if tracker and event_id and at is not None and row["type"] in RESET_TYPES:
-            rows.append(Reset(tracker, event_id, at, row["type"],
-                              _url(row["source_url"]) or _url(row["permalink"]), day_precision))
+            rows.append(Reset(tracker, event_id, at, row["type"], _original_url(row.get("source_url")), day_precision))
     if not rows:
         raise ValueError("no announced resets in SI Resets CSV")
     return sorted(rows, key=lambda row: row.at, reverse=True)
@@ -225,7 +246,7 @@ def parse_launches(content):
         vendor = row.get("lab_name") or lab
         models[event_id] = Model(event_id, announcement if isinstance(announcement, str) and announcement else event_id,
                                  name[:200], str(vendor)[:150], at, row.get("precision") or "minute",
-                                 _url(row.get("announcement_url")) or _url(row.get("url")), lab)
+                                 _original_url(row.get("announcement_url")) or _original_url(row.get("url")), lab)
     return sorted(models.values(), key=lambda row: row.at, reverse=True)
 
 
@@ -266,7 +287,7 @@ class Feed:
 
 reset_feed = Feed(RESET_CSV, "text/csv", parse_resets)
 launch_feed = Feed(LAUNCH_JSON, "application/json", parse_launches)
-reset_descriptions = Feed(f"{RESET_SITE}rss.xml", "application/rss+xml", parse_reset_descriptions)
+reset_descriptions = Feed(RESET_RSS, "application/rss+xml", parse_reset_descriptions)
 reset_histories = {
     tracker: Feed(f"https://{host}/api/v1/resets?limit=200", "application/json", parse_reset_posts)
     for tracker, host in RESET_TRACKER_HOSTS.items()
@@ -288,7 +309,7 @@ async def get_reset_post(event_id):
 
 
 def format_reset(rows, tz, query=""):
-    heading = _headline("🔄", "最近额度重置", RESET_SITE)
+    heading = _headline("🔄", "最近额度重置")
     latest = {}
     for row in rows:
         latest.setdefault(row.tracker, _launch_date(row.at, "day" if row.day_precision else "minute", tz))
@@ -299,14 +320,14 @@ def format_reset(rows, tz, query=""):
         tracker = VENDOR_GROUPS[lab][0] if lab in VENDOR_GROUPS else next(
             (tracker for tracker in latest if _vendor_key(tracker) == key), None)
         if not tracker or tracker not in latest:
-            return f"{heading}\n未找到「{escape(query[:100])}」的已公告重置记录。"
+            return f"{heading}\n未找到「{escape(_without_feed_urls(query[:100]))}」的已公告重置记录。"
         keys = (tracker,)
     lines = [f"<b>{escape(RESET_NAMES.get(key, key))}</b>：{latest.get(key, '暂无记录')}" for key in keys]
     return "\n".join([heading, *lines])
 
 
 def format_launch(models, tz, query=""):
-    heading = _headline("🚀", "最近模型发布", LAUNCH_SITE)
+    heading = _headline("🚀", "最近模型发布")
     limit = 3
     if query:
         key = _vendor_key(query)
@@ -325,7 +346,7 @@ def format_launch(models, tz, query=""):
         number = f"{index}. " if not query else ""
         lines.append(f"{number}{_link(name, latest.url)}{vendor} · {_launch_date(latest.at, latest.precision, tz)}")
     if not lines:
-        lines.append(f"未找到「{escape(query[:100])}」的模型发布记录。" if query else "暂无记录")
+        lines.append(f"未找到「{escape(_without_feed_urls(query[:100]))}」的模型发布记录。" if query else "暂无记录")
     return "\n".join([heading, *lines])
 
 
@@ -333,15 +354,17 @@ def reset_events(rows, tz):
     for row in rows:
         name = RESET_NAMES.get(row.tracker, row.tracker)
         date = _launch_date(row.at, "day" if row.day_precision else "minute", tz)
-        lines = [_headline("🚨", f"{name} {RESET_TYPES[row.kind]} 重置", RESET_SITE),
+        lines = [_headline("🚨", f"{name} {RESET_TYPES[row.kind]} 重置"),
                  _announcement_time("公告时间", date, row.url)]
         yield Event(f"{row.tracker}:{row.id}", row.at, "\n".join(lines), row.day_precision)
 
 
 def reset_notice_messages(heading, post, translated):
     original_label = "公告摘录" if post.excerpt else "公告原文"
-    original = f"<b>{original_label}</b>\n{escape(post.text)}"
-    chinese = f"<b>中文译文</b>\n{escape(translated)}" if translated and translated != post.text else ""
+    original_text = _without_feed_urls(post.text)
+    translated = _without_feed_urls(translated)
+    original = f"<b>{original_label}</b>\n{escape(original_text)}"
+    chinese = f"<b>中文译文</b>\n{escape(translated)}" if translated and translated != original_text else ""
 
     def fits(message):
         visible = unescape(re.sub(r"<[^>]+>", "", message))
@@ -372,10 +395,11 @@ def launch_events(models, tz):
     for key, group in _launch_groups(models).items():
         latest = group[0]
         title = f"模型发布 · {latest.vendor}" if latest.vendor else "模型发布"
-        lines = [_headline("🚀", title, LAUNCH_SITE)]
+        lines = [_headline("🚀", title)]
         lines.extend(f"• {escape(model.name)}" for model in group[:10])
         if len(group) > 10:
-            lines.append(f"另有 {len(group) - 10} 个型号，见公告")
+            suffix = "，见公告" if latest.url else ""
+            lines.append(f"另有 {len(group) - 10} 个型号{suffix}")
         lines.append(_announcement_time("发布时间", _launch_date(latest.at, latest.precision, tz), latest.url))
         yield Event(key, latest.at, "\n".join(lines), latest.precision == "day")
 
