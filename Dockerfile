@@ -12,6 +12,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY bot.py ipcheck.py ipqry_score.cjs ipqry_web_score.cjs ./
+COPY bot.py si_feeds.py ipcheck.py ipqry_score.cjs ipqry_web_score.cjs ./
 
 CMD ["python", "bot.py"]

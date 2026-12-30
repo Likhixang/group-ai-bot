@@ -193,7 +193,7 @@ async def test_startup_has_no_inactivity_job(application, monkeypatch):
     await bot.post_init(app)
     assert tasks == [
         "_managed_pin_scheduler_loop",
-        "_codex_reset_scheduler_loop",
+        "_si_alert_scheduler_loop",
         "_ban_release_scheduler_loop",
     ]
 

@@ -67,12 +67,11 @@ docker compose logs -f group-ai-bot
 - Configure per-topic strategies (e.g. topic `1`: safe-for-work, topic `45807`: default style)
 - Configure a topic to auto-enable/disable on a schedule (e.g. Beijing time 23:00–05:00 open, closed otherwise)
 - Configure a target topic for automated daily pinned messages (default: Beijing time 00:01)
-- Monitor the official Codex Resets API and announce each newly reported reset with `Regular` vs `Banked` distinguished in the alert title; the first successful poll creates a historical baseline without replaying old events
-- The `/reset` command shows the latest confirmed reset and the next scheduled reset (labeled `regular` or `banked`) with source links; command and reply are deleted after 30 seconds
-- Validate and fetch the full source X post (including long posts) before translation; keep only the footer source link. Retry source failures 3 times, then defer to the next poll instead of publishing incomplete API text
-- Show the Simplified Chinese translation first and the English original second. Translation uses Bilibili's `Index-Translate-35B-A3B`, independently of the chat bot's `LUNA_MODEL` and `AI_API_KEY`. Retry failures or empty responses up to 3 total attempts, waiting 2 and 4 seconds before falling back to the English original alone
-- If both languages together exceed Telegram's 4096-unit limit, send the English original as a separate reply and pin only the main alert. Reject the alert rather than truncating text if either message still exceeds the limit
-- Temporarily pin each confirmed reset alert for 30 minutes; the first poll creates a historical baseline without replaying old events
+- `/reset` shows only the latest announced quota-reset time for Codex, Claude Code, and Gemini / Antigravity from [SI Resets](https://si-resets.com/).
+- `/launch` shows the latest three model announcements across vendors from [SI Launches](https://si-launches.com/). Models released in the same announcement count as one entry; agent launches and retracted models are excluded.
+- Both commands and their replies are deleted after 30 seconds. Notifications cover all SI Resets trackers' announced resets and new model announcements, independent of the command display limits. Reset alerts include the type, affected scope when available, and a source link.
+- Both feeds start with a historical baseline without replaying old events. New announcements enter a shared SQLite queue and are pinned one at a time in the target topic for 30 minutes by default, then the previous managed pin is restored if unchanged.
+- `SI_RESET_ENABLED` and `SI_LAUNCH_ENABLED` control automatic notifications independently; both default to enabled. `SI_POLL_INTERVAL` defaults to 120 seconds, and `SI_PIN_SECONDS` defaults to 1800 seconds. The former `CODEX_RESET_*` settings are no longer read.
 - Group chat memory records recent conversation (default 50 items, oldest evicted automatically)
 
 ## 4. Persistent Memory

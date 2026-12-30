@@ -3,7 +3,6 @@ import os
 import time
 import json
 import asyncio
-import hashlib
 import ipaddress
 import sqlite3
 import re
@@ -12,7 +11,6 @@ import base64
 from io import BytesIO
 from collections import defaultdict
 from html import escape, unescape
-from html.parser import HTMLParser
 from typing import Optional
 from zoneinfo import ZoneInfo
 from datetime import datetime, timedelta
@@ -24,7 +22,6 @@ from telegram import (
     BotCommandScopeAllGroupChats,
     BotCommandScopeAllPrivateChats,
     MessageEntity,
-    ReplyParameters,
     Update,
 )
 from telegram.constants import ChatMemberStatus, ChatType, ParseMode
@@ -39,6 +36,7 @@ from telegram.ext import (
     filters,
 )
 
+import si_feeds
 from ipcheck import format_report as format_ip_report, lookup_ip, parse_ip
 
 # Don't retain user image buffers between requests.
@@ -98,19 +96,15 @@ DEFAULT_DAILY_PIN_TEXT = os.getenv(
     "这里不许开盒 涉政 灰产 要饭 可以搞黄色",
 ).strip()
 
-# --- Codex reset API alert ---
-CODEX_RESET_ENABLED = os.getenv("CODEX_RESET_ENABLED", "1").strip().lower() not in {
-    "0", "false", "no", "off", ""
-}
-CODEX_RESET_POLL_INTERVAL = max(30, int(os.getenv("CODEX_RESET_POLL_INTERVAL", "120")))
-CODEX_RESET_PIN_SECONDS = max(60, int(os.getenv("CODEX_RESET_PIN_SECONDS", "1800")))
-CODEX_RESET_API_URL = os.getenv(
-    "CODEX_RESET_API_URL", "https://codex-resets.com/api/v1/status"
-).strip()
-CODEX_RESET_API_ETAG_STATE_KEY = "api_status_etag"
-CODEX_RESET_USER_AGENT = "Anyincubation_bot/codex-reset-api/3.0"
-CODEX_RESET_TRANSLATE_BASE_URL = "https://index-translate.bilibili.com/v1"
-CODEX_RESET_TRANSLATE_MODEL = "Index-Translate-35B-A3B"
+# --- SI Resets and SI Launches alerts ---
+def _env_enabled(name: str) -> bool:
+    return os.getenv(name, "1").strip().lower() not in {"0", "false", "no", "off", ""}
+
+
+SI_RESET_ENABLED = _env_enabled("SI_RESET_ENABLED")
+SI_LAUNCH_ENABLED = _env_enabled("SI_LAUNCH_ENABLED")
+SI_POLL_INTERVAL = max(60, int(os.getenv("SI_POLL_INTERVAL", "120")))
+SI_PIN_SECONDS = max(60, int(os.getenv("SI_PIN_SECONDS", "1800")))
 
 BOT_USERNAME: Optional[str] = None
 BOT_ID: Optional[int] = None
@@ -411,12 +405,15 @@ async def _publish_managed_pin(
     topic_id: str,
     text: str,
     entities: Optional[list] = None,
+    skip_during_si_alert: bool = False,
 ) -> int:
     cleaned = (text or "").strip()
     if not cleaned:
         raise ValueError("pin text is empty")
 
     async with PIN_LOCK:
+        if skip_during_si_alert and _si_store().active():
+            return 0
         current = _load_managed_pin(chat_id, topic_id)
         old_message_id = current["message_id"] if current else None
 
@@ -471,301 +468,87 @@ async def _publish_managed_pin(
         return sent.message_id
 
 
-async def _expire_codex_reset_alert(application: Application, alert: dict) -> None:
-    message_id = int(alert["message_id"])
-    try:
-        await application.bot.unpin_chat_message(
-            chat_id=PIN_TARGET_CHAT_ID, message_id=message_id
-        )
-    except Exception:
-        logger.info(
-            "Codex reset alert unpin skipped: chat=%s message_id=%s",
-            PIN_TARGET_CHAT_ID,
-            message_id,
-            exc_info=True,
-        )
+def _si_store() -> si_feeds.AlertStore:
+    return si_feeds.AlertStore(MEMORY_DB_PATH)
 
+
+async def _expire_si_alert(bot, store: si_feeds.AlertStore, alert) -> None:
+    previous_id = alert["previous_message_id"]
     current = _load_managed_pin(PIN_TARGET_CHAT_ID, PIN_TARGET_TOPIC_ID)
-    previous_id = alert.get("previous_message_id")
-    if previous_id is not None:
-        should_restore = bool(
-            current
-            and not current.get("disabled")
-            and current.get("message_id") == previous_id
-        )
-    else:
-        should_restore = current is None or bool(current.get("disabled"))
-
-    _mark_codex_reset_alert_expired(alert["guid"])
-    if not should_restore or alert.get("previous_disabled") or not alert.get("previous_pin_text"):
-        return
-
+    if previous_id and current and not current["disabled"] and current["message_id"] == previous_id:
+        try:
+            await bot.pin_chat_message(chat_id=PIN_TARGET_CHAT_ID, message_id=previous_id,
+                                       disable_notification=True)
+        except BadRequest as exc:
+            if "not found" not in str(exc).lower():
+                raise
     try:
-        await _publish_managed_pin(
-            application.bot,
-            chat_id=PIN_TARGET_CHAT_ID,
-            topic_id=PIN_TARGET_TOPIC_ID,
-            text=alert["previous_pin_text"],
-            entities=_deserialize_entities(alert.get("previous_pin_entities")),
-        )
-        logger.info("Restored managed pin after Codex reset alert: guid=%s", alert["guid"])
-    except Exception:
-        logger.warning(
-            "Failed to restore managed pin after Codex reset alert: guid=%s",
-            alert["guid"],
-            exc_info=True,
-        )
+        await bot.unpin_chat_message(chat_id=PIN_TARGET_CHAT_ID, message_id=alert["message_id"])
+    except BadRequest as exc:
+        if not any(text in str(exc).lower() for text in ("not found", "not pinned")):
+            raise
+    store.expired(alert)
 
 
-async def _check_due_codex_reset_alerts(application: Application) -> None:
-    for alert in _load_due_codex_reset_alerts():
-        await _expire_codex_reset_alert(application, alert)
-
-
-def _strip_codex_body_urls(text: str) -> str:
-    """Keep the source link separately; URLs are not part of the alert body."""
-    text = re.sub(
-        r"https?://[A-Za-z0-9\-._~:/?#\[\]@!$&'*+,;=%]+", "", text or "",
-        flags=re.IGNORECASE,
-    )
-    return re.sub(r"[ \t]+\n", "\n", text).strip()
-
-
-def _validate_codex_source_url(url: str) -> str:
-    if not re.fullmatch(
-        r"https://(?:x\.com|twitter\.com)/[A-Za-z0-9_]+/status/[0-9]{8,}", url or ""
-    ):
-        raise ValueError("Codex reset source must be an HTTPS X post URL")
-    return url
-
-
-class _CodexSourcePageParser(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.canonical = ""
-        self.scripts = []
-        self._script = None
-
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        if tag == "link" and attrs.get("rel") == "canonical":
-            self.canonical = attrs.get("href") or ""
-        if tag == "script":
-            self._script = []
-
-    def handle_data(self, data):
-        if self._script is not None:
-            self._script.append(data)
-
-    def handle_endtag(self, tag):
-        if tag == "script" and self._script is not None:
-            self.scripts.append("".join(self._script))
-            self._script = None
-
-
-def _parse_codex_source_post(html: str, source_url: str) -> str:
-    """Read X's focal-post SSR bodyText (includes NoteTweet), not its preview."""
-    _validate_codex_source_url(source_url)
-    parser = _CodexSourcePageParser()
-    parser.feed(html)
-    expected_path = urllib.parse.urlsplit(source_url).path
-    if parser.canonical not in {
-        f"https://x.com{expected_path}", f"https://twitter.com{expected_path}"
-    }:
-        raise ValueError("X page canonical does not match reset source")
-    # bodyText belongs to focal-post metadata and is followed by its canonical URL.
-    # Do not use full_text/og:description: those can contain a 280-character preview.
-    json_string = r'"(?:\\.|[^"\\])*"'
-    pattern = (
-        r'\bbodyText\s*:\s*(' + json_string + r')\s*,\s*canonicalPath\s*:\s*'
-        + json_string + r'\s*,\s*canonicalUrl\s*:\s*(' + json_string + r')'
-    )
-    texts = []
-    for script in parser.scripts:
-        for match in re.finditer(pattern, script):
-            text, canonical = (json.loads(value) for value in match.groups())
-            if canonical == parser.canonical and text.strip():
-                texts.append(text.strip())
-    if not texts or len(set(texts)) != 1:
-        raise ValueError("X full focal-post text is missing or ambiguous")
-    text = texts[0]
-    if text.endswith(("…", "...")):
-        raise ValueError("X source text appears truncated")
-    return text
-
-
-async def _fetch_codex_source_post(source_url: str) -> str:
-    _validate_codex_source_url(source_url)
-    retry_delays = (2, 4)
-    for attempt in range(3):
+async def _advance_si_alert(bot, store: si_feeds.AlertStore, sources=("reset", "launch")) -> None:
+    async with PIN_LOCK:
+        active = store.active()
+        if active:
+            if active["expires_at"] > time.time():
+                return
+            await _expire_si_alert(bot, store, active)
+        alert = store.pending(sources)
+        if not alert:
+            return
+        current = _load_managed_pin(PIN_TARGET_CHAT_ID, PIN_TARGET_TOPIC_ID)
+        previous_id = current["message_id"] if current and not current["disabled"] else None
+        message_id = alert["message_id"]
+        if not message_id:
+            kwargs = {"message_thread_id": int(PIN_TARGET_TOPIC_ID)} if int(PIN_TARGET_TOPIC_ID) > 0 else {}
+            sent = await bot.send_message(chat_id=PIN_TARGET_CHAT_ID, text=alert["body"],
+                                          parse_mode=ParseMode.HTML, disable_web_page_preview=True, **kwargs)
+            message_id = sent.message_id
+            store.sent(alert, message_id)
         try:
-            async with httpx.AsyncClient(
-                timeout=httpx.Timeout(30.0, connect=10.0),
-                follow_redirects=False, trust_env=False,
-            ) as client:
-                # Generic clients get the JavaScript shell, not the focal-post HTML.
-                response = await client.get(source_url, headers={"User-Agent": "Twitterbot/1.0"})
-            response.raise_for_status()
-            if response.is_redirect or len(response.content) > 4 * 1024 * 1024:
-                raise ValueError("X source redirected or response is too large")
-            return _parse_codex_source_post(response.text, source_url)
-        except Exception as exc:
-            logger.warning("Codex reset source attempt %s/3 failed: %s", attempt + 1, exc)
-            if attempt < 2:
-                await asyncio.sleep(retry_delays[attempt])
-    raise RuntimeError("Codex reset full source unavailable; defer alert until next poll")
-
-
-async def _prepare_codex_reset_alert(item: dict) -> dict:
-    prepared = dict(item)
-    source_url = str(item.get("link") or "")
-    original = _strip_codex_body_urls(await _fetch_codex_source_post(source_url))
-    prepared["original_text"] = original
-    prepared["description"] = _strip_codex_body_urls(await _translate_codex_reset_text(original))
-    # Validate both languages before changing the current pin or sending anything.
-    prepared["messages"] = _codex_reset_alert_messages(prepared)
-    return prepared
-
-
-async def _translate_codex_reset_text(text: str) -> str:
-    original = (text or "").strip()
-    if not original:
-        return ""
-    messages = [
-        {
-            "role": "system",
-            "content": (
-                "你是专业技术信息翻译器。将用户提供的英文公告翻译成自然、准确的简体中文。"
-                "语境是 Codex 使用额度：reset 指额度重置，不是发布软件版本；保留预告与已完成的区别。"
-                "只输出译文，不要解释、摘要、前缀或引号。保留 URL、数字、产品名、模型名、"
-                "API 和专有名词；不要翻译 URL。"
-            ),
-        },
-        {"role": "user", "content": original},
-    ]
-    retry_delays = (2, 4)
-    attempts = len(retry_delays) + 1
-    for attempt in range(attempts):
-        try:
-            translated = await _ask_ai_once(
-                messages,
-                CODEX_RESET_TRANSLATE_MODEL,
-                temperature=0.1,
-                base_url=CODEX_RESET_TRANSLATE_BASE_URL,
-                headers={
-                    "Authorization": "Bearer group-ai-bot",  # Public, non-secret client identifier.
-                    "User-Agent": "group-ai-bot/1.0",
-                },
-            )
-            translated = (translated or "").strip()
-            if not translated:
-                raise RuntimeError("empty translation response")
-            return translated
-        except Exception as exc:
-            logger.warning(
-                "Codex reset translation attempt %s/%s failed: %s",
-                attempt + 1, attempts, exc,
-            )
-            if attempt < len(retry_delays):
-                await asyncio.sleep(retry_delays[attempt])
-    logger.warning(
-        "Codex reset translation failed after %s attempts; using original text", attempts
-    )
-    return original
-
-
-async def _publish_codex_reset_alert(application: Application, item: dict) -> int:
-    prepared = await _prepare_codex_reset_alert(item)
-    current = _load_managed_pin(PIN_TARGET_CHAT_ID, PIN_TARGET_TOPIC_ID)
-    if current and current.get("message_id"):
-        try:
-            await application.bot.unpin_chat_message(
-                chat_id=PIN_TARGET_CHAT_ID,
-                message_id=current["message_id"],
-            )
-        except Exception:
-            logger.info(
-                "Codex reset alert could not unpin managed pin before override: message_id=%s",
-                current["message_id"],
-                exc_info=True,
-            )
-    send_kwargs = {
-        "chat_id": PIN_TARGET_CHAT_ID,
-        "parse_mode": ParseMode.HTML,
-        "disable_web_page_preview": True,
-    }
-    if int(PIN_TARGET_TOPIC_ID) > 0:
-        send_kwargs["message_thread_id"] = int(PIN_TARGET_TOPIC_ID)
-    sent_messages = []
-    try:
-        for text in prepared["messages"]:
-            reply = ReplyParameters(message_id=sent_messages[0].message_id) if sent_messages else None
-            sent_messages.append(await application.bot.send_message(
-                text=text, reply_parameters=reply, **send_kwargs
-            ))
-        sent = sent_messages[0]
-        await application.bot.pin_chat_message(
-            chat_id=PIN_TARGET_CHAT_ID,
-            message_id=sent.message_id,
-            disable_notification=True,
-        )
-    except Exception:
-        for sent_message in sent_messages:
+            await bot.pin_chat_message(chat_id=PIN_TARGET_CHAT_ID, message_id=message_id,
+                                       disable_notification=True)
+        except BadRequest as exc:
+            if "not found" in str(exc).lower():
+                store.sent(alert, None)
+            raise
+        store.pinned(alert, time.time() + SI_PIN_SECONDS, previous_id)
+        if previous_id:
             try:
-                await application.bot.delete_message(
-                    chat_id=PIN_TARGET_CHAT_ID, message_id=sent_message.message_id
-                )
-            except Exception:
-                pass
-        raise
-
-    expires_at = int(time.time()) + CODEX_RESET_PIN_SECONDS
-    alert_guid = str(item.get("event_key") or item.get("guid") or "")[:256]
-    _save_codex_reset_alert(alert_guid, sent.message_id, expires_at, current)
-    _mark_codex_event_notified(alert_guid, sent.message_id)
-    logger.info(
-        "Codex reset alert published: source=%s reset_type=%s event_key=%s message_id=%s expires_at=%s",
-        item.get("source"), item.get("reset_type"), item.get("event_key"), sent.message_id, expires_at,
-    )
-    return int(sent.message_id)
+                await bot.unpin_chat_message(chat_id=PIN_TARGET_CHAT_ID, message_id=previous_id)
+            except (BadRequest, NetworkError):
+                logger.warning("Could not unpin managed pin %s for SI alert", previous_id, exc_info=True)
 
 
-async def _codex_reset_scheduler_loop(application: Application) -> None:
-    if not CODEX_RESET_ENABLED or not CODEX_RESET_API_URL:
-        logger.info("Codex reset API monitor disabled")
-        return
+async def _refresh_si_alerts(store, source, feed, to_events) -> None:
+    try:
+        rows = await feed.get()
+        store.stage(source, to_events(rows, PIN_TZ))
+    except Exception:
+        logger.exception("Failed to refresh SI %s alerts", source)
+
+
+async def _si_alert_scheduler_loop(application: Application) -> None:
+    feeds = []
+    if SI_RESET_ENABLED:
+        feeds.append(("reset", si_feeds.reset_feed, si_feeds.reset_events))
+    if SI_LAUNCH_ENABLED:
+        feeds.append(("launch", si_feeds.launch_feed, si_feeds.launch_events))
     if not PIN_TARGET_CHAT_ID or not PIN_TARGET_TOPIC_ID:
-        logger.warning("Codex reset API monitor disabled: pin target is not configured")
         return
-
-    while True:
+    store = _si_store()
+    sources = tuple(feed[0] for feed in feeds)
+    while feeds or store.active():
+        await asyncio.gather(*(_refresh_si_alerts(store, *feed) for feed in feeds))
         try:
-            await _check_due_codex_reset_alerts(application)
-            now = int(time.time())
-            api_result = await _fetch_codex_reset_api()
-            if isinstance(api_result, dict):
-                latest = _api_reset_to_item(
-                    ((api_result.get("data") or {}).get("latest_reset") or {})
-                )
-                if latest:
-                    baseline = _load_codex_state("api_only_initialized") != "1"
-                    should_publish = _record_codex_observation(
-                        latest, now, baseline=baseline
-                    )
-                    if baseline:
-                        _save_codex_state("api_only_initialized", "1")
-                    if should_publish:
-                        async with PIN_LOCK:
-                            if not _has_active_codex_reset_alert():
-                                await _publish_codex_reset_alert(application, latest)
-                            else:
-                                # Re-fetch an unnotified event after the old pin expires.
-                                _save_codex_state(CODEX_RESET_API_ETAG_STATE_KEY, "")
+            await _advance_si_alert(application.bot, store, sources)
         except Exception:
-            # A failed publish must not be skipped by a subsequent HTTP 304.
-            _save_codex_state(CODEX_RESET_API_ETAG_STATE_KEY, "")
-            logger.exception("Codex reset API monitor failed")
-        await asyncio.sleep(CODEX_RESET_POLL_INTERVAL)
+            logger.exception("Failed to advance SI alert pin queue")
+        await asyncio.sleep(SI_POLL_INTERVAL)
 
 
 async def _managed_pin_scheduler_loop(application: Application) -> None:
@@ -779,10 +562,6 @@ async def _managed_pin_scheduler_loop(application: Application) -> None:
             run_date = now.strftime("%Y-%m-%d")
             should_run = now.hour == PIN_HOUR and now.minute == PIN_MINUTE
             if should_run and PIN_LAST_RUN_DATE != run_date:
-                if _has_active_codex_reset_alert():
-                    PIN_LAST_RUN_DATE = run_date
-                    await asyncio.sleep(20)
-                    continue
                 current = _load_managed_pin(PIN_TARGET_CHAT_ID, PIN_TARGET_TOPIC_ID)
                 if current and current.get("disabled"):
                     logger.info("Managed pin is disabled, skipping daily auto-pin")
@@ -798,6 +577,7 @@ async def _managed_pin_scheduler_loop(application: Application) -> None:
                         topic_id=PIN_TARGET_TOPIC_ID,
                         text=text,
                         entities=entities,
+                        skip_during_si_alert=True,
                     )
                     PIN_LAST_RUN_DATE = run_date
             elif not should_run and PIN_LAST_RUN_DATE == run_date:
@@ -1254,59 +1034,7 @@ def _init_memory_db() -> None:
             ON managed_pins(updated_at)
             """
         )
-        conn.execute(
-            """CREATE TABLE IF NOT EXISTS codex_reset_observations (
-                source TEXT NOT NULL,
-                source_event_id TEXT NOT NULL,
-                event_key TEXT NOT NULL,
-                event_at INTEGER NOT NULL,
-                title TEXT NOT NULL DEFAULT '',
-                text TEXT NOT NULL DEFAULT '',
-                link TEXT NOT NULL DEFAULT '',
-                first_seen_at INTEGER NOT NULL,
-                notified_at INTEGER NOT NULL DEFAULT 0,
-                alert_message_id INTEGER NOT NULL DEFAULT 0,
-                suppressed_at INTEGER NOT NULL DEFAULT 0,
-                correlated_event_key TEXT NOT NULL DEFAULT '',
-                baseline INTEGER NOT NULL DEFAULT 0,
-                reset_type TEXT NOT NULL DEFAULT '',
-                PRIMARY KEY (source, source_event_id)
-            )"""
-        )
-        for col_sql in (
-            "ALTER TABLE codex_reset_observations ADD COLUMN baseline INTEGER NOT NULL DEFAULT 0",
-            "ALTER TABLE codex_reset_observations ADD COLUMN reset_type TEXT NOT NULL DEFAULT ''",
-        ):
-            try:
-                conn.execute(col_sql)
-            except Exception:
-                pass
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_codex_reset_observations_event "
-            "ON codex_reset_observations(event_key, event_at)"
-        )
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_codex_reset_observations_time "
-            "ON codex_reset_observations(event_at, source, notified_at)"
-        )
-        conn.execute(
-            """CREATE TABLE IF NOT EXISTS codex_reset_state (
-                state_key TEXT PRIMARY KEY,
-                state_value TEXT NOT NULL
-            )"""
-        )
-        conn.execute(
-            """CREATE TABLE IF NOT EXISTS codex_reset_alerts (
-                guid TEXT PRIMARY KEY,
-                message_id INTEGER NOT NULL,
-                expires_at INTEGER NOT NULL,
-                previous_message_id INTEGER,
-                previous_pin_text TEXT NOT NULL DEFAULT '',
-                previous_pin_entities TEXT,
-                previous_disabled INTEGER NOT NULL DEFAULT 0,
-                active INTEGER NOT NULL DEFAULT 1
-            )"""
-        )
+        si_feeds.AlertStore.create_tables(conn)
         try:
             conn.execute(
                 "ALTER TABLE managed_pins ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0"
@@ -1593,370 +1321,6 @@ def _load_managed_pin_text(chat_id: int, topic_id: str) -> str:
     if row and row["pin_text"].strip():
         return row["pin_text"].strip()
     return DEFAULT_DAILY_PIN_TEXT
-
-
-def _parse_iso_timestamp(value: str) -> int:
-    raw = (value or "").strip()
-    if not raw:
-        return 0
-    try:
-        return int(datetime.fromisoformat(raw.replace("Z", "+00:00")).timestamp())
-    except (TypeError, ValueError, OverflowError):
-        return 0
-
-
-def _codex_event_id(value: str) -> str:
-    raw = (value or "").strip()
-    match = re.search(r"(?:tweet[-:]|status/)(\d{8,})", raw, re.IGNORECASE)
-    if match:
-        return match.group(1)
-    match = re.search(r"status/(\d{8,})", raw, re.IGNORECASE)
-    if match:
-        return match.group(1)
-    return raw
-
-
-def _codex_event_key(event_id: str, event_at: int, text: str) -> str:
-    canonical = _codex_event_id(event_id)
-    if canonical and not canonical.startswith("observed-"):
-        return f"tweet:{canonical}"
-    normalized = re.sub(r"\s+", " ", text or "").strip().lower()
-    digest = hashlib.sha256(f"{event_at}:{normalized}".encode()).hexdigest()[:32]
-    return f"text:{digest}"
-
-
-def _normalize_codex_reset_type(value: object, *, default: str = "regular") -> str:
-    normalized = str(value or "").strip().lower()
-    return normalized or default
-
-
-def _format_codex_reset_type_tag(reset_type: object, *, default: str = "regular") -> str:
-    kind = _normalize_codex_reset_type(reset_type, default=default)
-    if not kind:
-        return ""
-    return f"({escape(kind)})"
-
-
-def _api_reset_to_item(reset: dict) -> Optional[dict]:
-    if not isinstance(reset, dict) or not reset.get("id"):
-        return None
-    source = reset.get("source") or {}
-    link = source.get("url") or ""
-    event_at = _parse_iso_timestamp(str(reset.get("announced_at") or ""))
-    text = str(reset.get("text") or "").strip()
-    event_id = str(reset["id"])
-    canonical_source = str(link or event_id)
-    reset_type = _normalize_codex_reset_type(reset.get("reset_type"))
-    return {
-        "guid": event_id,
-        "title": f"[RESET CONFIRMED:{reset_type.upper()}] Codex Resets API",
-        "link": link,
-        "description": text,
-        "pub_date": str(reset.get("announced_at") or ""),
-        "event_at": event_at,
-        "source": "api",
-        "source_event_id": event_id,
-        "event_key": _codex_event_key(canonical_source, event_at, text),
-        "reset_type": reset_type,
-    }
-
-
-def _load_codex_state(key: str) -> Optional[str]:
-    conn = sqlite3.connect(MEMORY_DB_PATH)
-    try:
-        row = conn.execute(
-            "SELECT state_value FROM codex_reset_state WHERE state_key=?", (key,)
-        ).fetchone()
-    finally:
-        conn.close()
-    return str(row[0]) if row else None
-
-
-def _save_codex_state(key: str, value: str) -> None:
-    conn = sqlite3.connect(MEMORY_DB_PATH)
-    try:
-        conn.execute(
-            """INSERT INTO codex_reset_state(state_key, state_value)
-               VALUES (?, ?)
-               ON CONFLICT(state_key) DO UPDATE SET state_value=excluded.state_value""",
-            (key, str(value)),
-        )
-        conn.commit()
-    finally:
-        conn.close()
-
-
-def _record_codex_observation(item: dict, now: int, baseline: bool = False) -> bool:
-    """Record one source observation and return whether it should be announced."""
-    source = str(item["source"])
-    source_event_id = str(item["source_event_id"])
-    event_key = str(item["event_key"])
-    event_at = int(item.get("event_at") or now)
-    conn = sqlite3.connect(MEMORY_DB_PATH)
-    try:
-        alert_exists = conn.execute(
-            "SELECT 1 FROM codex_reset_alerts WHERE guid=? LIMIT 1",
-            (event_key,),
-        ).fetchone()
-        if alert_exists:
-            return False
-
-        existing = conn.execute(
-            """SELECT notified_at FROM codex_reset_observations
-               WHERE source=? AND source_event_id=?""",
-            (source, source_event_id),
-        ).fetchone()
-        if existing:
-            return not baseline and not int(existing[0] or 0)
-
-        notified_at = now if baseline else 0
-        reset_type = _normalize_codex_reset_type(item.get("reset_type"))
-        conn.execute(
-            """INSERT INTO codex_reset_observations(
-                   source, source_event_id, event_key, event_at, title, text, link,
-                   first_seen_at, notified_at, suppressed_at, correlated_event_key, reset_type
-               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '', ?)""",
-            (
-                source, source_event_id, event_key, event_at,
-                str(item.get("title") or "")[:300],
-                str(item.get("description") or "")[:12000],
-                str(item.get("link") or "")[:1000],
-                now, notified_at, reset_type,
-            ),
-        )
-        conn.commit()
-        return not baseline
-    finally:
-        conn.close()
-
-
-def _mark_codex_event_notified(event_key: str, message_id: int, now: Optional[int] = None) -> None:
-    ts = int(now if now is not None else time.time())
-    conn = sqlite3.connect(MEMORY_DB_PATH)
-    try:
-        related_keys = {str(event_key)}
-        while True:
-            placeholders = ",".join("?" for _ in related_keys)
-            rows = conn.execute(
-                f"""SELECT event_key, correlated_event_key
-                    FROM codex_reset_observations
-                    WHERE event_key IN ({placeholders})
-                       OR correlated_event_key IN ({placeholders})""",
-                tuple(related_keys) + tuple(related_keys),
-            ).fetchall()
-            expanded = set(related_keys)
-            for row_event_key, correlated_event_key in rows:
-                if row_event_key:
-                    expanded.add(str(row_event_key))
-                if correlated_event_key:
-                    expanded.add(str(correlated_event_key))
-            if expanded == related_keys:
-                break
-            related_keys = expanded
-
-        placeholders = ",".join("?" for _ in related_keys)
-        conn.execute(
-            f"""UPDATE codex_reset_observations
-                SET notified_at=?, alert_message_id=?
-                WHERE event_key IN ({placeholders})
-                   OR correlated_event_key IN ({placeholders})""",
-            (ts, int(message_id), *related_keys, *related_keys),
-        )
-        conn.commit()
-    finally:
-        conn.close()
-
-
-async def _fetch_codex_reset_api(*, use_etag: bool = True) -> Optional[dict]:
-    headers = {
-        "Accept": "application/json",
-        "User-Agent": CODEX_RESET_USER_AGENT,
-    }
-    if use_etag:
-        etag = _load_codex_state(CODEX_RESET_API_ETAG_STATE_KEY)
-        if etag:
-            headers["If-None-Match"] = etag
-    timeout = httpx.Timeout(30.0, connect=10.0)
-    async with httpx.AsyncClient(timeout=timeout, follow_redirects=True, trust_env=False) as client:
-        response = await client.get(CODEX_RESET_API_URL, headers=headers)
-    if response.status_code == 304:
-        return None
-    if response.status_code == 429:
-        retry_after = response.headers.get("Retry-After", "")
-        raise RuntimeError(f"Codex Resets API rate limited; retry-after={retry_after}")
-    response.raise_for_status()
-    if len(response.content) > 1 * 1024 * 1024:
-        raise ValueError("Codex Resets API response is too large")
-    payload = response.json()
-    if not isinstance(payload, dict) or not isinstance(payload.get("data"), dict):
-        raise ValueError("Codex Resets API returned an invalid status payload")
-    # Only the scheduler consumes new events; /reset must not advance its ETag.
-    if use_etag:
-        _save_codex_state(CODEX_RESET_API_ETAG_STATE_KEY, response.headers.get("ETag", ""))
-    return payload
-
-
-def _format_local_datetime(timestamp: int) -> str:
-    if not timestamp:
-        return "未知"
-    return datetime.fromtimestamp(timestamp, ZoneInfo(PIN_TZ)).strftime("%Y-%m-%d %H:%M")
-
-
-def _format_reset_command(api_status: Optional[dict]) -> str:
-    latest = _api_reset_to_item(
-        (api_status or {}).get("data", {}).get("latest_reset") or {}
-    )
-    data = (api_status or {}).get("data") or {}
-    scheduled = data.get("scheduled_reset") or {}
-    scheduled_for = _parse_iso_timestamp(str(scheduled.get("scheduled_for") or ""))
-    scheduled_link = ((scheduled.get("source") or {}).get("url") or "")
-    scheduled_type_tag = _format_codex_reset_type_tag(
-        scheduled.get("reset_type"), default=""
-    )
-
-    lines = ["🔄 <b>Codex Reset 状态</b>", ""]
-    if latest:
-        latest_type_tag = _format_codex_reset_type_tag(latest.get("reset_type"))
-        lines.append(
-            f"上次重置：{_format_local_datetime(latest['event_at'])} {latest_type_tag}"
-        )
-    else:
-        lines.append("上次重置：暂无记录")
-    if latest and latest.get("link"):
-        lines.append(f'🔗 <a href="{escape(latest["link"], quote=True)}">上次重置原文</a>')
-    if scheduled_for:
-        scheduled_line = f"下次预计重置：{_format_local_datetime(scheduled_for)}"
-        if scheduled_type_tag:
-            scheduled_line = f"{scheduled_line} {scheduled_type_tag}"
-        lines.append(scheduled_line)
-        if scheduled_link:
-            lines.append(f'🔗 <a href="{escape(scheduled_link, quote=True)}">相关 Twitter</a>')
-    else:
-        lines.append("下次预计重置：暂无")
-    return "\n".join(lines)
-
-def _save_codex_reset_alert(guid: str, message_id: int, expires_at: int, previous: Optional[dict]) -> None:
-    previous = previous or {}
-    conn = sqlite3.connect(MEMORY_DB_PATH)
-    try:
-        conn.execute("UPDATE codex_reset_alerts SET active=0 WHERE active=1")
-        conn.execute(
-            """INSERT INTO codex_reset_alerts(
-                   guid, message_id, expires_at, previous_message_id,
-                   previous_pin_text, previous_pin_entities, previous_disabled, active
-               ) VALUES (?, ?, ?, ?, ?, ?, ?, 1)
-               ON CONFLICT(guid) DO UPDATE SET
-                   message_id=excluded.message_id,
-                   expires_at=excluded.expires_at,
-                   previous_message_id=excluded.previous_message_id,
-                   previous_pin_text=excluded.previous_pin_text,
-                   previous_pin_entities=excluded.previous_pin_entities,
-                   previous_disabled=excluded.previous_disabled,
-                   active=1""",
-            (
-                guid,
-                int(message_id),
-                int(expires_at),
-                previous.get("message_id"),
-                previous.get("pin_text") or "",
-                _serialize_entities(previous.get("entities")),
-                int(bool(previous.get("disabled"))),
-            ),
-        )
-        conn.commit()
-    finally:
-        conn.close()
-
-
-def _load_due_codex_reset_alerts(now: Optional[int] = None) -> list[dict]:
-    ts = int(now if now is not None else time.time())
-    conn = sqlite3.connect(MEMORY_DB_PATH)
-    try:
-        rows = conn.execute(
-            """SELECT guid, message_id, expires_at, previous_message_id,
-                      previous_pin_text, previous_pin_entities, previous_disabled, active
-               FROM codex_reset_alerts
-               WHERE active=1 AND expires_at <= ?
-               ORDER BY expires_at ASC""",
-            (ts,),
-        ).fetchall()
-    finally:
-        conn.close()
-    return [
-        {
-            "guid": str(row[0]),
-            "message_id": int(row[1]),
-            "expires_at": int(row[2]),
-            "previous_message_id": int(row[3]) if row[3] is not None else None,
-            "previous_pin_text": str(row[4] or ""),
-            "previous_pin_entities": row[5],
-            "previous_disabled": bool(row[6]),
-            "active": bool(row[7]),
-        }
-        for row in rows
-    ]
-
-
-def _has_active_codex_reset_alert() -> bool:
-    conn = sqlite3.connect(MEMORY_DB_PATH)
-    try:
-        row = conn.execute(
-            "SELECT 1 FROM codex_reset_alerts WHERE active=1 LIMIT 1"
-        ).fetchone()
-    finally:
-        conn.close()
-    return row is not None
-
-
-def _mark_codex_reset_alert_expired(guid: str) -> None:
-    conn = sqlite3.connect(MEMORY_DB_PATH)
-    try:
-        conn.execute("UPDATE codex_reset_alerts SET active=0 WHERE guid=?", (guid,))
-        conn.commit()
-    finally:
-        conn.close()
-
-
-def _codex_reset_alert_sections(item: dict) -> tuple[str, str, str, str]:
-    description = _strip_codex_body_urls(item.get("description") or "")
-    original = _strip_codex_body_urls(item.get("original_text") or "")
-    reset_type = _normalize_codex_reset_type(item.get("reset_type"))
-    if reset_type == "banked":
-        header = "🚨 <b>Codex Banked 重置已发放</b>"
-    elif reset_type == "regular":
-        header = "🚨 <b>Codex Regular 重置已确认</b>"
-    else:
-        header = f"🚨 <b>Codex {escape(reset_type)} 重置已确认</b>"
-    chinese = ""
-    if description and description != original:
-        chinese = f"<b>中文译文</b>\n{escape(description)}"
-    english = f"<b>English original</b>\n{escape(original)}" if original else ""
-    link = item.get("link") or ""
-    source = ""
-    if re.match(r"^https?://", link, re.IGNORECASE):
-        source = f'🔗 <a href="{escape(link, quote=True)}">查看来源 / Source</a>'
-    return header, chinese, english, source
-
-
-def _format_codex_reset_alert(item: dict) -> str:
-    return "\n\n".join(filter(None, _codex_reset_alert_sections(item)))
-
-
-def _codex_reset_alert_messages(item: dict) -> tuple[str, ...]:
-    def fits(message: str) -> bool:
-        visible = unescape(re.sub(r"<[^>]+>", "", message))
-        return len(visible.encode("utf-16-le")) // 2 <= 4096
-
-    full = _format_codex_reset_alert(item)
-    if fits(full):
-        return (full,)
-    header, chinese, english, source = _codex_reset_alert_sections(item)
-    if chinese and english:
-        main = "\n\n".join((header, chinese))
-        original = "\n\n".join(filter(None, (english, source)))
-        if fits(main) and fits(original):
-            return main, original
-    raise ValueError("Codex reset full alert exceeds Telegram message limit")
 
 
 def _deserialize_entities(db_entities) -> Optional[list]:
@@ -3724,7 +3088,8 @@ async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         "/http URL — 测 HTTP 耗时（可指定地区）\n"
         "/context 模型名 — 查上下文长度（OpenRouter / models.dev）\n"
         "/price 模型ID — 查模型价格（models.dev，USD / 百万 tokens）\n"
-        "/reset — 查 Codex 上次重置和下次预计重置（30 秒后自动删除）\n"
+        "/reset — 查 Codex、Claude Code、Gemini 最近额度重置（30 秒后自动删除）\n"
+        "/launch — 查最近三次模型发布（30 秒后自动删除）\n"
         "/start — 快速上手\n\n"
         "管理（仅超管）\n"
         "/force_new — 清空全群的 AI 记忆\n"
@@ -3739,43 +3104,33 @@ async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     asyncio.create_task(_auto_delete_after(msg, reply, context, delay=NOTICE_DELETE_TTL))
 
 
-async def reset_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def _si_feed_cmd(update, context, feed, formatter, error_message) -> None:
     msg = update.effective_message
     chat = update.effective_chat
     if not msg or not chat:
         return
     uid = msg.from_user.id if msg.from_user else None
     if not _is_private_super_admin(chat, uid):
-        if not _is_allowed_chat(chat):
+        if not _is_allowed_chat(chat) or not _is_allowed_topic(msg):
             await _reply_not_allowed_and_cleanup(msg, context)
             return
-        if not _is_allowed_topic(msg):
-            await _reply_not_allowed_and_cleanup(msg, context)
-            return
+    try:
+        text = formatter(await feed.get(), PIN_TZ)
+    except Exception:
+        logger.warning("SI command failed: %s", feed.url, exc_info=True)
+        text = error_message
+    await _reply_and_cleanup(msg, context, text, NOTICE_DELETE_TTL,
+                             parse_mode=ParseMode.HTML, disable_web_page_preview=True)
 
-    api_result = await _fetch_codex_reset_api(use_etag=False)
-    api_status = api_result if isinstance(api_result, dict) else None
-    if isinstance(api_result, Exception):
-        logger.warning("/reset API fetch failed", exc_info=api_result)
 
-    if api_status is None:
-        await _reply_and_cleanup(
-            msg,
-            context,
-            "❌ 暂时无法获取 Codex 重置状态，请稍后再试。",
-            NOTICE_DELETE_TTL,
-        )
-        return
+async def reset_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await _si_feed_cmd(update, context, si_feeds.reset_feed, si_feeds.format_reset,
+                       "❌ 暂时无法获取重置状态，请稍后再试。")
 
-    reply = _format_reset_command(api_status)
-    await _reply_and_cleanup(
-        msg,
-        context,
-        reply,
-        NOTICE_DELETE_TTL,
-        parse_mode=ParseMode.HTML,
-        disable_web_page_preview=True,
-    )
+
+async def launch_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await _si_feed_cmd(update, context, si_feeds.launch_feed, si_feeds.format_launch,
+                       "❌ 暂时无法获取模型发布，请稍后再试。")
 
 
 async def context_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -6618,7 +5973,8 @@ async def post_init(application: Application) -> None:
         BotCommand("http", "从全球节点 HTTP 测速"),
         BotCommand("context", "查询模型上下文长度"),
         BotCommand("price", "查询模型价格（/price 模型ID）"),
-        BotCommand("reset", "查询上次和下次 Codex 重置"),
+        BotCommand("reset", "查询 Codex、Claude Code、Gemini 最近重置"),
+        BotCommand("launch", "查询最近三次模型发布"),
     ]
     await application.bot.set_my_commands(commands)
     await application.bot.set_my_commands(commands, scope=BotCommandScopeAllGroupChats())
@@ -6626,7 +5982,7 @@ async def post_init(application: Application) -> None:
         commands, scope=BotCommandScopeAllPrivateChats()
     )
     application.create_task(_managed_pin_scheduler_loop(application))
-    application.create_task(_codex_reset_scheduler_loop(application))
+    application.create_task(_si_alert_scheduler_loop(application))
     application.create_task(_ban_release_scheduler_loop(application))
     logger.info("Bot started as @%s", BOT_USERNAME)
 
@@ -6691,6 +6047,7 @@ def main() -> None:
     app.add_handler(CommandHandler("context", context_cmd))
     app.add_handler(CommandHandler("price", price_cmd))
     app.add_handler(CommandHandler("reset", reset_cmd))
+    app.add_handler(CommandHandler("launch", launch_cmd))
     # group=-4: 最先执行，被动记录用户媒体 file_id（/dc 无头像兜底）
     app.add_handler(
         MessageHandler(~filters.StatusUpdate.ALL, _track_media_file_id),
