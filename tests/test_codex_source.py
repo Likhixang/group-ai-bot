@@ -15,6 +15,9 @@ def queue(tmp_path, monkeypatch):
     monkeypatch.setattr(bot, "PIN_TARGET_CHAT_ID", -100123)
     monkeypatch.setattr(bot, "PIN_TARGET_TOPIC_ID", "10")
     monkeypatch.setattr(bot, "SI_PIN_SECONDS", 60)
+    async def prepare(alert):
+        return alert["body"], None
+    monkeypatch.setattr(bot, "_prepare_si_reset_messages", prepare)
     bot._init_memory_db()
     now = [1000]
     monkeypatch.setattr(si.time, "time", lambda: now[0])
@@ -115,3 +118,25 @@ async def test_expiry_does_not_restore_a_manually_replaced_pin(queue):
     await bot._advance_si_alert(tg, store)
     tg.pin_chat_message.assert_awaited_once()
     assert tg.unpin_chat_message.await_args.kwargs["message_id"] == 50
+
+
+@pytest.mark.asyncio
+async def test_split_announcement_resumes_reply_without_resending_main(queue, monkeypatch):
+    store, now = queue
+    baseline(store)
+    now[0] = 1100
+    store.stage("reset", [si.Event("codex:one", 1090, "reset")])
+    prepare = AsyncMock(return_value=("译文", "Original"))
+    monkeypatch.setattr(bot, "_prepare_si_reset_messages", prepare)
+    tg = SimpleNamespace(send_message=AsyncMock(side_effect=[SimpleNamespace(message_id=50), bot.TimedOut(),
+                                                             SimpleNamespace(message_id=51)]),
+                         pin_chat_message=AsyncMock(), unpin_chat_message=AsyncMock())
+    with pytest.raises(bot.TimedOut):
+        await bot._advance_si_alert(tg, store)
+    assert store.pending()["reply_body"] == "Original"
+    await bot._advance_si_alert(tg, bot._si_store())
+    assert [call.kwargs["text"] for call in tg.send_message.await_args_list] == ["译文", "Original", "Original"]
+    assert tg.send_message.await_args.kwargs["reply_parameters"].message_id == 50
+    assert tg.pin_chat_message.await_args.kwargs["message_id"] == 50
+    assert store.active()["reply_body"] is None
+    prepare.assert_awaited_once()

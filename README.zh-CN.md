@@ -67,9 +67,9 @@ docker compose logs -f group-ai-bot
 - 可按话题ID配置不同策略（如 `1` 文明安全、`45807` 保留默认风格）
 - 可配置某个话题按时段自动开关（如北京时间 `23:00-05:00` 开放，其他时间关闭）
 - 可配置目标话题每日定时自动发送并置顶一条受管消息（默认北京时间 `00:01`）
-- `/reset` 从 [SI Resets](https://si-resets.com/) 查询，仅显示 Codex、Claude Code、Gemini / Antigravity 各自最近一次已公告的额度重置时间。
-- `/launch` 从 [SI Launches](https://si-launches.com/) 查询跨厂商最近三次模型发布；同一公告发布多个模型合为一条，排除 Agent 和已撤回的模型。
-- 两条命令和回复都在 30 秒后自动删除。置顶通知覆盖 SI Resets 的所有追踪器的已公告重置，以及所有厂商的新模型发布，不受命令的展示条数限制。重置通知标注重置类型、已知的适用范围和公告链接。
+- `/reset [厂商]` 从 [SI Resets](https://si-resets.com/) 查询该厂商最近一次已公告的额度重置时间；不带厂商时显示 Codex、Claude、Gemini / Antigravity。
+- `/launch [厂商]` 从 [SI Launches](https://si-launches.com/) 查询该厂商最近一次模型发布；不带厂商时显示跨厂商最近三次。多模型同批发布合为一条，排除 Agent 和已撤回的模型。两条命令都支持常见厂商名和产品别名，例如 OpenAI、ChatGPT、GPT、Codex 可以互换。
+- 两条命令和回复都在 30 秒后自动删除。置顶通知覆盖 SI Resets 的所有追踪器的已公告重置，以及所有厂商的新模型发布，不受命令的展示条数限制。重置通知标题标注 Regular、Banked 或 Partial，正文先放中文译文，再放公告原文或明确标注的摘录，并附公告链接。北京时间标注 `UTC+8`；仅有日期的记录保留 UTC 日期。
 - 两个来源首次读取只建历史基线，不补发旧事件。新公告进入共享 SQLite 队列，在目标话题每次只置顶一条，默认 30 分钟；到期后恢复未被手动改动的原受管置顶。
 - `SI_RESET_ENABLED`、`SI_LAUNCH_ENABLED` 分别控制自动通知，默认都打开；`SI_POLL_INTERVAL` 默认 120 秒，`SI_PIN_SECONDS` 默认 1800 秒。旧的 `CODEX_RESET_*` 配置不再读取。
 - 群聊记忆会记录本群最近聊天（默认 50 条，超出自动删旧留新）
