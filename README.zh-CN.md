@@ -17,7 +17,7 @@ cp .env.example .env
 - `TELEGRAM_BOT_TOKEN`
 - `AI_BASE_URL`
 - `AI_API_KEY`
-- （可选）`AI_MODEL`
+- （可选）`DS_MODEL`、`GEMINI_MODEL`、`LUNA_MODEL`：分别配置 `/ds`、`/gm`、`/ln` 使用的模型；未设置 `DS_MODEL` 时仍兼容旧的 `AI_MODEL`。
 - （可选）`IMAGE_MODEL` — 图片生成模型名（默认 gpt-image-2）
 - （可选）`IMAGE_EDIT_MODEL` — 图生图模型名（默认同 IMAGE_MODEL）
 
@@ -51,7 +51,7 @@ docker compose logs -f group-ai-bot
 ## 3. 群里使用
 
 - 单独发送 HEX 颜色代码（`#RGB`、`#RRGGBB` 或 `RRGGBB`，大小写均可），直接回复生成的 52×52 PNG 色块，不调用 AI；输入消息和色块回复按全局清理 TTL（当前 30 秒）一起删除。沿用现有群组/话题权限，普通文字和编辑消息不触发。
-- `oai 你的问题` 或 `/oai 你的问题`（GPT 模型：`gpt-5.5`）
+- `/ds`、`/gm` 或 `/ln` 后加问题，选择不同的对话模型；可省略 `/`。
 - `img 你的描述词` 或 `/img 你的描述词`：用 `gpt-image-2` 生成图片
 - 回复机器人文字消息可继续文本上下文（不用前缀）
 - 回复机器人生成的图片并输入修改要求，会自动改图
@@ -61,11 +61,10 @@ docker compose logs -f group-ai-bot
 - `/ip <IP>`：通过 [IPQuery（ipqry.com）](https://ipqry.com) 查询 IPv4 或 IPv6，按官网评分规则展示纯净度（满分 100）和等级，以及归属地、ASN、运营商、风险信号和 DNS 黑名单命中情况。
 - `/price <模型ID>`（例如 `/price gpt-4.1` 或 `/price openai/gpt-4.1`）：通过 models.dev 查询美元／百万 tokens 价格，展示已收录的缓存价和上下文阶梯价；优先原厂渠道，歧义时提示指定渠道/模型ID。沿用 `MODELS_DEV_CACHE_TTL` 缓存（默认 3600 秒），命令和回复按全局 TTL 自动清理；缺失价格不补零。原 `/status` 命令已移除。
 - `/new` 清空你在当前聊天的上下文记忆
-- `/new_group` 清空本群的群聊记忆（仅超管）
+- `/force_new` 清空本群所有 AI 对话记忆（仅超管）
 - `/pin 内容` 更新目标话题的每日置顶内容并立即替换旧的受管置顶（仅超管）
 - 回复一条带原生格式（粗体/斜体/链接/代码等）的消息再发 `/pin`，可保留该消息的 Telegram 格式并置顶；无参数 `/pin` 按已存储内容重发（含格式）
-- 可按话题ID配置不同策略（如 `1` 文明安全、`45807` 保留默认风格）
-- 可配置某个话题按时段自动开关（如北京时间 `23:00-05:00` 开放，其他时间关闭）
+- 可用 `ALLOWED_TOPIC_IDS` 限制机器人可用的论坛话题。
 - 可配置目标话题每日定时自动发送并置顶一条受管消息（默认北京时间 `00:01`）
 - `/reset [厂商]` — 查最近一次额度重置；默认显示 Codex、Claude、Gemini / Antigravity。
 - `/launch [厂商]` — 查最近一次模型发布；默认显示最近三批发布。

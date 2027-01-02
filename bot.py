@@ -67,9 +67,8 @@ LUNA_MODEL = os.getenv("LUNA_MODEL", "gpt-6-luna").strip()
 IMAGE_MODEL = os.getenv("IMAGE_MODEL", "gpt-image-2").strip()
 IMAGE_EDIT_MODEL = os.getenv("IMAGE_EDIT_MODEL", IMAGE_MODEL).strip()
 
-# --- 图片生成 (AxonHub /v1/images/generations，OpenAI 兼容) ---
-# 文生图：POST {AI_BASE_URL}/images/generations
-# 图生图：同端点，附 image 字段（base64）
+# --- 图片生成（OpenAI 兼容）---
+# 普通文生图用 /images/generations；改图和参考图生成用 /images/edits（multipart）。
 MEMORY_MAX_TURNS = int(os.getenv("MEMORY_MAX_TURNS", "8"))
 SUPER_ADMIN_ID = int(os.getenv("SUPER_ADMIN_ID", "697735771"))
 MAX_CONCURRENT_UPDATES = int(os.getenv("MAX_CONCURRENT_UPDATES", "8"))
@@ -644,9 +643,6 @@ async def _managed_pin_scheduler_loop(application: Application) -> None:
                         skip_during_si_alert=True,
                     )
                     PIN_LAST_RUN_DATE = run_date
-            elif not should_run and PIN_LAST_RUN_DATE == run_date:
-                # Keep daily execution idempotent while allowing next day to run.
-                pass
         except Exception:
             logger.exception("Managed pin scheduler failed")
         await asyncio.sleep(20)
@@ -970,11 +966,10 @@ def _render_quote_text(
     return f"{_clip_escaped(safe, budget)}\n{model_block}"
 
 
-def _split_visible_and_reasoning(text: str) -> tuple[str, str]:
-    """Split inline <think>...</think> content into visible text and reasoning."""
+def _strip_inline_reasoning(text: str) -> str:
+    """Remove inline <think> content, including unfinished blocks in a stream."""
     raw = text or ""
     visible = []
-    reasoning = []
     i = 0
     open_tag = "<think>"
     close_tag = "</think>"
@@ -988,16 +983,14 @@ def _split_visible_and_reasoning(text: str) -> tuple[str, str]:
         body_start = start + len(open_tag)
         end = raw.find(close_tag, body_start)
         if end == -1:
-            reasoning.append(raw[body_start:])
             break
-        reasoning.append(raw[body_start:end])
         i = end + len(close_tag)
 
-    return "".join(visible), "".join(reasoning).strip()
+    return "".join(visible)
 
 
 def _format_visible_text(text: str) -> str:
-    cleaned, _ = _split_visible_and_reasoning(text or "")
+    cleaned = _strip_inline_reasoning(text)
 
     found = MARKDOWN_IMAGE_RE.findall(cleaned)
     image_refs = []
@@ -3458,18 +3451,6 @@ async def new_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await _reply_and_cleanup(msg, context, "无法识别当前会话，清空失败。", NOTICE_DELETE_TTL)
         return
 
-    # Check DB before clear — for debugging
-    chat_id, actor = key
-    conn = sqlite3.connect(MEMORY_DB_PATH)
-    try:
-        before = conn.execute(
-            "SELECT count(*) FROM chat_memory WHERE chat_id=? AND actor=?",
-            (chat_id, actor),
-        ).fetchone()[0]
-    finally:
-        conn.close()
-    logger.info("new_cmd key=(chat_id=%s, actor=%r) rows_before=%s", chat_id, actor, before)
-
     async with MEMORY_LOCKS[key]:
         removed = _clear_memory(key)
     logger.info("new_cmd removed=%s", removed)
@@ -4440,7 +4421,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
                     continue
 
                 full_text += piece
-                visible_source, _inline_reasoning = _split_visible_and_reasoning(full_text)
+                visible_source = _strip_inline_reasoning(full_text)
                 visible_text = _format_visible_text(visible_source)
                 display = _render_quote_text(
                     visible_text[:3800],
@@ -4496,7 +4477,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         return
 
     answer_text = full_text
-    final_visible_source, _inline_reasoning = _split_visible_and_reasoning(answer_text)
+    final_visible_source = _strip_inline_reasoning(answer_text)
     final_visible = _format_visible_text(final_visible_source).strip()
     final_text = final_visible or "没有生成回复，请再试一次。"
     logger.info(

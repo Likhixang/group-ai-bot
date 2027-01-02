@@ -1,5 +1,4 @@
 python-telegram-bot==21.7
-openai==1.68.2
 pyvips==3.2.0
 pyvips-binary==8.18.8
 httpx==0.28.1

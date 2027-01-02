@@ -17,7 +17,7 @@ Edit `.env` and fill in:
 - `TELEGRAM_BOT_TOKEN`
 - `AI_BASE_URL`
 - `AI_API_KEY`
-- (optional) `AI_MODEL`
+- (optional) `DS_MODEL`, `GEMINI_MODEL`, `LUNA_MODEL` — text models for `/ds`, `/gm`, `/ln`. If `DS_MODEL` is unset, the bot still accepts the legacy `AI_MODEL` setting.
 - (optional) `IMAGE_MODEL` — 图片生成模型名（默认 gpt-image-2）
 - (optional) `IMAGE_EDIT_MODEL` — 图生图模型名（默认同 IMAGE_MODEL）
 
@@ -51,7 +51,7 @@ docker compose logs -f group-ai-bot
 ## 3. Usage in Groups
 
 - Send a standalone HEX color (`#RGB`, `#RRGGBB`, or `RRGGBB`, case-insensitive) to get a 52×52 color swatch generated as PNG, without calling AI. The input and swatch are deleted after the global cleanup TTL (currently 30 seconds). Existing chat/topic permissions apply; normal text and edited messages do not trigger it.
-- `oai your question` or `/oai your question` (GPT model: `gpt-5.5`)
+- `/ds`, `/gm`, or `/ln` followed by your question — choose a text model. The `/` is optional.
 - `img your prompt` or `/img your prompt` — generate an image with `gpt-image-2`
 - Reply to a bot-generated text message to continue the text context (no prefix needed)
 - Reply to a bot-generated image with edit instructions to modify that image
@@ -61,11 +61,10 @@ docker compose logs -f group-ai-bot
 - `/ip <IP>` — look up IPv4 or IPv6 with [IPQuery (ipqry.com)](https://ipqry.com). Shows the purity score (out of 100) and grade using IPQuery's web scoring rules, plus location, ASN, ISP, risk signals and DNS blocklist hits.
 - `/price <model ID>` (e.g. `/price gpt-4.1` or `/price openai/gpt-4.1`) — query models.dev pricing in USD per million tokens, including recorded cache and context-tier prices. Prefer native-provider pricing; specify a provider/model ID if ambiguous. Uses `MODELS_DEV_CACHE_TTL` (default 3600 seconds); command and reply follow the global cleanup TTL. Missing prices are not treated as zero. The obsolete `/status` command has been removed.
 - `/new` — clear your personal chat context
-- `/new_group` — clear the group chat memory (super-admin only)
+- `/force_new` — clear all AI conversation memory in the current group (super-admin only)
 - `/pin content` — update the daily pinned message in the target topic (super-admin only)
 - Reply to a message with native formatting (bold/italic/link/code…) and send `/pin` to pin it with formatting preserved; bare `/pin` re-posts the stored content (formatting included)
-- Configure per-topic strategies (e.g. topic `1`: safe-for-work, topic `45807`: default style)
-- Configure a topic to auto-enable/disable on a schedule (e.g. Beijing time 23:00–05:00 open, closed otherwise)
+- Use `ALLOWED_TOPIC_IDS` to restrict the bot to specific forum topics.
 - Configure a target topic for automated daily pinned messages (default: Beijing time 00:01)
 - `/reset [vendor]` — latest quota reset; defaults to Codex, Claude, and Gemini / Antigravity.
 - `/launch [vendor]` — latest model release; defaults to the three latest release batches.
